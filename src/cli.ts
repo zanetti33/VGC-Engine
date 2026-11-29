@@ -32,6 +32,7 @@ Options:
   --depth <n>       Turns to look ahead (default 1; 2-3 is practical)
   --width <n>       Candidate plays per side at deeper turns (default 5)
   --root-width <n>  Candidate plays per side kept at this turn when depth > 1 (default 8)
+  --hedge-deep      Search deeper turns for every guessed opponent spread (slower)
   --calcs           Print the damage calcs for every attack on the board
   --top <n>         How many plays to show (default 5)
   --json            Print machine-readable JSON
@@ -59,6 +60,7 @@ function main() {
       width: { type: 'string', default: '5' },
       'root-width': { type: 'string', default: '8' },
       json: { type: 'boolean', default: false },
+      'hedge-deep': { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
   });
@@ -112,6 +114,7 @@ function main() {
     opponentSpreads: built.opponentSpreads,
     depth: Number(values.depth),
     width: Number(values.width),
+    hedgeDeep: values['hedge-deep'],
   };
 
   if (values.play) {

@@ -1,5 +1,5 @@
 import { damage, koChance } from '../calc/damage.js';
-import { dex, megaForme, moveInfo } from '../data.js';
+import { dex, megaForme, moveData, moveInfo } from '../data.js';
 import type { BoostID } from '../types.js';
 import { onSwitchIn, setTerrain, setWeather } from './abilities.js';
 import type { Action, JointAction, SlotRef } from './actions.js';
@@ -71,7 +71,7 @@ export function effectiveSpeed(state: BattleState, side: SideID, p: BattlePokemo
 
 export function movePriority(state: BattleState, p: BattlePokemon, move: string): number {
   const info = moveInfo(move);
-  const data = dex.moves.get(move);
+  const data = moveData(move);
   let pr = info.priority;
   if (p.set.ability === 'Prankster' && info.category === 'Status') pr += 1;
   if (data.id === 'grassyglide' && state.field.terrain === 'Grassy' && isGrounded(p, state)) pr += 1;
@@ -142,7 +142,7 @@ function statusImmune(s: BattleState, p: BattlePokemon, status: Status, moveId: 
     return true;
   if (status === 'frz' && (types.includes('Ice') || p.set.ability === 'Magma Armor')) return true;
   if (moveId === 'thunderwave' && types.includes('Ground')) return true;
-  if (dex.moves.get(moveId).flags.powder && powderImmune(p)) return true;
+  if (moveData(moveId).flags.powder && powderImmune(p)) return true;
   if (status === 'slp' && ['Insomnia', 'Vital Spirit', 'Sweet Veil'].includes(p.set.ability ?? '')) return true;
   return false;
 }
@@ -358,7 +358,7 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
   const p = s.sides[m.side].team[m.index];
   // The Pokémon may have been switched out of this slot or knocked out before acting.
   if (s.sides[m.side].active[m.slot] !== m.index || !isUp(p)) return;
-  const data = dex.moves.get(m.action.move);
+  const data = moveData(m.action.move);
   const info = moveInfo(m.action.move);
   ctx.moved.add(p.id);
   const flinched = ctx.flinch.get(p.id) ?? 0;

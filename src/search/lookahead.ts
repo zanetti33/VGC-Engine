@@ -142,7 +142,7 @@ export function nodeValue(s: BattleState, depth: number, opts: LookaheadOptions,
   const mine = pruneJointActions(s, 0, width, opts, stats);
   const theirs = pruneJointActions(s, 1, width, opts, stats);
   const M = mine.map((a) => theirs.map((b) => settle(playOpen(s, a, b, stats), depth - 1, opts, stats)));
-  return solveZeroSum(M, opts.iterations ?? 400).value;
+  return solveZeroSum(M, opts.iterations ?? 250).value;
 }
 
 /**

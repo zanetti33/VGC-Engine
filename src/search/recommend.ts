@@ -25,6 +25,8 @@ export interface RecommendOptions {
   rootWidth?: number;
   /** Candidate joint actions per side at deeper turns (default 5). */
   width?: number;
+  /** Search deeper turns for every opponent spread scenario instead of only the most likely one. */
+  hedgeDeep?: boolean;
 }
 
 export interface ScoredPlay {
@@ -126,7 +128,7 @@ export function recommend(state: BattleState, opts: RecommendOptions = {}): Reco
     const look = {
       depth,
       width: opts.width ?? 5,
-      iterations: 400,
+      iterations: 250,
       switches: opts.switches,
       tera: opts.tera,
       mega: opts.mega ?? true,
@@ -136,7 +138,10 @@ export function recommend(state: BattleState, opts: RecommendOptions = {}): Reco
       oppMegaUsed: opts.oppMegaUsed,
     };
     matrix = rows.map(() => new Array(cols.length).fill(0));
-    for (const sc of scenarios) {
+    // Deeper turns are searched on the most likely spread scenario only (unless hedgeDeep is set):
+    // the one-turn matrix above already hedges across spreads, and this makes the look-ahead ~3x faster.
+    const deep = opts.hedgeDeep ? scenarios : [{ ...scenarios.reduce((a, b) => (b.weight > a.weight ? b : a)), weight: 1 }];
+    for (const sc of deep) {
       const part = lookaheadMatrix(sc.state, rows, cols, look, stats);
       part.forEach((r, i) => r.forEach((v, j) => (matrix[i][j] += sc.weight * v)));
     }
@@ -158,12 +163,17 @@ export function recommend(state: BattleState, opts: RecommendOptions = {}): Reco
     probability: sol.col[j],
   }));
   const top = opts.top ?? 5;
-  const byPreference = (x: ScoredPlay, y: ScoredPlay) => y.probability - x.probability || y.expected - x.expected;
+  // Best expected value against the opponent's mix first (ties broken by the worst case), so equally
+  // good plays are listed in a useful order rather than by how the solver happened to split them.
+  const r2 = (v: number) => Math.round(v * 100) / 100;
+  const byPreference = (x: ScoredPlay, y: ScoredPlay) =>
+    r2(y.expected) - r2(x.expected) || y.worstCase - x.worstCase || y.probability - x.probability;
   return {
     value: sol.value,
     plays: [...scored].sort(byPreference).slice(0, top),
     safest: scored[maximin(matrix).index],
-    opponent: [...opp].sort(byPreference).slice(0, top),
+    // Opponent values are from my point of view: lower is better for them.
+    opponent: [...opp].sort((x, y) => y.probability - x.probability || x.expected - y.expected).slice(0, top),
     matrixSize: [mine.length, theirs.length],
     scenarios: scenarios.map((s) => ({ label: s.label, weight: s.weight })),
     depth,

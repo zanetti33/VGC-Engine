@@ -1,4 +1,4 @@
-import { dex, megaForme, moveInfo } from '../data.js';
+import { dex, megaForme, moveData, moveInfo } from '../data.js';
 import { activePokemon, benchOf, type BattleState, type SideID, type SlotID } from './state.js';
 
 export interface SlotRef {
@@ -42,7 +42,7 @@ export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts
   if (me.charging) return [{ kind: 'move', move: me.charging.move, target: me.charging.target }];
   for (const name of me.set.moves) {
     const info = moveInfo(name);
-    const data = dex.moves.get(name);
+    const data = moveData(name);
     if (me.lockedMove && me.set.item?.startsWith('Choice') && info.name !== me.lockedMove) continue;
     if (info.category === 'Status' && (me.taunt > 0 || me.set.item === 'Assault Vest')) continue;
     if ((data.id === 'fakeout' || data.id === 'firstimpression') && !me.freshlyIn) continue;

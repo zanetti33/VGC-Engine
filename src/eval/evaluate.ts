@@ -12,6 +12,8 @@ export interface EvalWeights {
   teraAvailable: number;
   /** Bonus for having Pokémon left when the other side has none. */
   win: number;
+  /** Still holding a useful item (Sitrus Berry, Focus Sash, Covert Cloak...): Knock Off and Sash pops matter. */
+  item: number;
 }
 
 export const DEFAULT_WEIGHTS: EvalWeights = {
@@ -23,6 +25,7 @@ export const DEFAULT_WEIGHTS: EvalWeights = {
   status: 0.1,
   teraAvailable: 0.12,
   win: 2,
+  item: 0.03,
 };
 
 function sideScore(s: BattleState, side: SideID, w: EvalWeights): number {
@@ -31,6 +34,7 @@ function sideScore(s: BattleState, side: SideID, w: EvalWeights): number {
   for (const p of sd.team) {
     score += p.alive * (w.alive + w.hp * (p.hp / p.stats.hp));
     if (p.status && p.alive > 0) score -= w.status * p.alive;
+    if (p.set.item && p.alive > 0) score += w.item * p.alive;
   }
   for (const slot of [0, 1] as SlotID[]) {
     const p = activePokemon(s, side, slot);

@@ -52,6 +52,17 @@ function targetKind(t: string): MoveTargetKind {
 }
 
 const cache = new Map<string, MoveInfo>();
+const dataCache = new Map<string, ReturnType<typeof dex.moves.get>>();
+
+/** Cached `dex.moves.get` (it is called for every move of every simulated turn). */
+export function moveData(name: string) {
+  let d = dataCache.get(name);
+  if (!d) {
+    d = dex.moves.get(name);
+    dataCache.set(name, d);
+  }
+  return d;
+}
 
 export function moveInfo(name: string): MoveInfo {
   const hit = cache.get(name);

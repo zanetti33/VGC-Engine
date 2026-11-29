@@ -49,6 +49,10 @@ function calcSide(state: BattleState, side: SideID, extra: Partial<Side> = {}): 
 
 const cache = new Map<string, DamageResult>();
 
+function boostKey(b: Partial<Record<string, number>>): string {
+  return `${b.atk ?? 0},${b.def ?? 0},${b.spa ?? 0},${b.spd ?? 0},${b.spe ?? 0}`;
+}
+
 function cacheKey(state: BattleState, atkSide: SideID, a: BattlePokemon, d: BattlePokemon, move: string, ctx: CalcContext) {
   const s = state.sides;
   return [
@@ -58,7 +62,7 @@ function cacheKey(state: BattleState, atkSide: SideID, a: BattlePokemon, d: Batt
     a.spreadLabel,
     Math.round(a.hp),
     a.status,
-    JSON.stringify(a.boosts),
+    boostKey(a.boosts),
     a.terastallized,
     d.id,
     d.set.species,
@@ -66,7 +70,7 @@ function cacheKey(state: BattleState, atkSide: SideID, a: BattlePokemon, d: Batt
     d.spreadLabel,
     Math.round(d.hp) === d.stats.hp, // Multiscale-style abilities care about full HP
     d.status,
-    JSON.stringify(d.boosts),
+    boostKey(d.boosts),
     d.terastallized,
     move,
     ctx.helpingHand,
