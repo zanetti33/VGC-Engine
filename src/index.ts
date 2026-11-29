@@ -10,3 +10,7 @@ export * from './battle/setup.js';
 export * from './eval/evaluate.js';
 export * from './search/nash.js';
 export * from './search/recommend.js';
+export * from './search/lookahead.js';
+export * from './search/preview.js';
+export * from './battle/replace.js';
+export * from './format.js';

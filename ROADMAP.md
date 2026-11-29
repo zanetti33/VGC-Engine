@@ -47,10 +47,12 @@ It knows everything about my team and only the open team sheet (species, ability
 - [x] Search the replacement after a knockout (simultaneous choice for both players), and recommend it from the CLI.
 - [ ] Time-budgeted iterative deepening, and caching repeated positions.
 - [ ] Monte Carlo sampling over damage rolls, crits, accuracy and opponent spreads.
-- [ ] Team preview: choose the best 4 and the lead.
+- [x] Team preview: lead mix from a 15 × 15 lead game, back line from one-on-one matchups (`--preview`).
+- [ ] Team preview: search the back line together with the leads instead of the matchup heuristic.
 
 ### M6: Interfaces
 - [x] CLI: `vgc-engine --team my.txt --opp opp.txt --state state.json`.
+- [x] Turn walkthrough of the recommended play (order, damage ranges, KO chances, end-of-turn HP).
 - [ ] Interactive mode that updates the board turn by turn.
 - [ ] Optional Pokémon Showdown sim integration (`@pkmn/sim`) for exact mechanics and self-play testing.
 - [ ] Small web UI.

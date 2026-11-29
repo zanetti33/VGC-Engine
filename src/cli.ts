@@ -9,6 +9,7 @@ import { moveInfo, validateTeam } from './data.js';
 import { applyStatSystem, type StatSystem } from './format.js';
 import { parseTeamRaw } from './parse/index.js';
 import { needsReplacement } from './battle/replace.js';
+import { recommendPreview } from './search/preview.js';
 import { recommend, recommendReplacement, type ScoredPlay } from './search/recommend.js';
 
 const HELP = `vgc-engine: recommend the best play for the current VGC doubles turn
@@ -19,6 +20,7 @@ Usage:
 Options:
   --team, -t        My team: Showdown export (.txt) or spreadsheet (.csv), with EVs/IVs
   --opp, -o         Opponent open team sheet (Showdown format or CSV, no EVs needed)
+  --preview         Team preview: which 4 to bring and which 2 to lead (no --state needed)
   --state, -s       Board description JSON (actives, bench, HP %, status, boosts, field)
   --leads           My two Pokémon on the field, comma separated (if no --state)
   --opp-leads       Opponent's two Pokémon on the field (if no --state)
@@ -98,6 +100,7 @@ function main() {
       leads: { type: 'string' },
       'opp-leads': { type: 'string' },
       switches: { type: 'boolean', default: false },
+      preview: { type: 'boolean', default: false },
       tera: { type: 'boolean', default: false },
       mega: { type: 'boolean', default: true },
       stats: { type: 'string', default: 'auto' },
@@ -127,6 +130,26 @@ function main() {
   if (problems.length) {
     console.error('Team sheet problems:\n  ' + problems.join('\n  '));
     process.exit(1);
+  }
+
+  if (values.preview) {
+    const t0 = Date.now();
+    const pv = recommendPreview(myTeam, oppTeam, { statSystem: system, depth: Number(values.depth), mega: values.mega, tera: values.tera });
+    if (values.json) {
+      console.log(JSON.stringify(pv, null, 2));
+      return;
+    }
+    const pct = (p: number) => `${(p * 100).toFixed(0).padStart(3)}%`;
+    console.log(`Team preview (${pv.stats.nodes} positions, ${((Date.now() - t0) / 1000).toFixed(1)}s)\n`);
+    console.log(`Bring: ${pv.bringNames.join(', ')}  (lead ${pv.bringNames.slice(0, 2).join(' + ')})\n`);
+    console.log('Leads (mixed strategy):');
+    for (const l of pv.leads.filter((l, i) => l.probability > 0.005 || i < 3))
+      console.log(`  ${pct(l.probability)}  ev ${l.expected >= 0 ? '+' : ''}${l.expected.toFixed(2)}  worst ${l.worstCase.toFixed(2)}  | ${l.names.join(' + ')}`);
+    console.log('\nOpponent likely leads:');
+    for (const l of pv.opponentLeads.filter((l) => l.probability > 0.005)) console.log(`  ${pct(l.probability)}  | ${l.names.join(' + ')}`);
+    console.log('\nOne-on-one matchups vs their team (back-line picks):');
+    for (const m of [...pv.matchups].sort((a, b) => b.score - a.score)) console.log(`  ${m.score >= 0 ? '+' : ''}${m.score.toFixed(2)}  ${m.name}`);
+    return;
   }
 
   let board: BoardInput;

@@ -71,6 +71,16 @@ After the list, the engine walks through the top play against the opponent's mos
 
 `ev` is the expected board value after the turn against the opponent's equilibrium play, `worst` is the value if the opponent picks the best answer to that exact play.
 
+### Team preview (`--preview`)
+
+Before the game, with only the two team sheets:
+
+```bash
+npm run cli -- -t examples/champions-team.txt -o examples/champions-opp-sheet.txt --preview
+```
+
+Every lead pair of mine (15) is played against every lead pair of theirs (15) with a one-turn search (`--depth 2` for more), and the resulting 15 × 15 game gives a lead mix for both players. The back two are the remaining Pokémon with the best one-on-one matchups against their team, weighting the opponent Pokémon that are unlikely to lead a bit more. On the example Champions sheets it leads Politoed + Archaludon (rain makes Electro Shot instant) and brings Charizard and Venusaur in the back.
+
 ### Replacements after a knockout
 
 If a slot is empty when you run the engine (a Pokémon in `active` is marked `fainted`, or only one is listed while the bench has Pokémon left), it answers the replacement question instead: who to send in, scored by searching the next turn(s). Inside the look-ahead, replacements after every simulated knockout are chosen the same way, as a small simultaneous game for both players.
