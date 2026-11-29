@@ -53,7 +53,7 @@ It knows everything about my team and only the open team sheet (species, ability
 ### M6: Interfaces
 - [x] CLI: `vgc-engine --team my.txt --opp opp.txt --state state.json`.
 - [x] Turn walkthrough of the recommended play (order, damage ranges, KO chances, end-of-turn HP).
-- [ ] Interactive mode that updates the board turn by turn.
+- [x] Interactive mode that updates the board turn by turn (`--play`), with undo and save.
 - [ ] Optional Pokémon Showdown sim integration (`@pkmn/sim`) for exact mechanics and self-play testing.
 - [ ] Small web UI.
 

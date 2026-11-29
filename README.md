@@ -71,6 +71,26 @@ After the list, the engine walks through the top play against the opponent's mos
 
 `ev` is the expected board value after the turn against the opponent's equilibrium play, `worst` is the value if the opponent picks the best answer to that exact play.
 
+### Interactive mode (`--play`)
+
+Play a game turn by turn without editing JSON:
+
+```bash
+npm run cli -- -t examples/my-team.txt -o examples/opp-sheet.txt -s examples/turn1.json --play --depth 2
+```
+
+```
+vgc> rec
+vgc> turn Fake Out Chi-Yu ; Moonblast Chi-Yu / Bleakwind Storm ; Dark Pulse Flutter Mane
+vgc> hp opp Chi-Yu 20          # correct the HP you actually see
+vgc> rec
+vgc> turn Knock Off Tornadus ; Moonblast Chi-Yu / Protect ; Heat Wave
+vgc> send Gholdengo            # their replacement after the knockout
+vgc> save board.json
+```
+
+`turn` simulates what both sides did (who moves first, Protect, Choice lock, timers...) as a best guess; then fix what went differently with `hp`, `faint`, `status`, `boost`, `item`, `weather`, `terrain`, `tailwind`, `trickroom`, `screen`. `undo` reverts the last change, `help` lists everything.
+
 ### Team preview (`--preview`)
 
 Before the game, with only the two team sheets:
