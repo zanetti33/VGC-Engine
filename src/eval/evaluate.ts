@@ -1,5 +1,5 @@
 import { effectiveSpeed } from '../battle/turn.js';
-import { activePokemon, type BattleState, type SideID, type SlotID } from '../battle/state.js';
+import { activePokemon, isUp, type BattleState, type SideID, type SlotID } from '../battle/state.js';
 
 export interface EvalWeights {
   alive: number;
@@ -10,6 +10,8 @@ export interface EvalWeights {
   status: number;
   /** Value of still having Tera available (one-turn search would otherwise always spend it). */
   teraAvailable: number;
+  /** Bonus for having Pokémon left when the other side has none. */
+  win: number;
 }
 
 export const DEFAULT_WEIGHTS: EvalWeights = {
@@ -20,6 +22,7 @@ export const DEFAULT_WEIGHTS: EvalWeights = {
   boostStage: 0.04,
   status: 0.1,
   teraAvailable: 0.12,
+  win: 2,
 };
 
 function sideScore(s: BattleState, side: SideID, w: EvalWeights): number {
@@ -51,6 +54,11 @@ function averageActiveSpeed(s: BattleState, side: SideID): number {
 /** Board value from side 0's point of view (positive = good for me). */
 export function evaluate(s: BattleState, w: EvalWeights = DEFAULT_WEIGHTS): number {
   let v = sideScore(s, 0, w) - sideScore(s, 1, w);
+  const remaining = (side: SideID) => s.sides[side].team.reduce((a, p) => a + (isUp(p) ? p.alive : 0), 0);
+  const mine = remaining(0);
+  const theirs = remaining(1);
+  if (theirs === 0 && mine > 0) v += w.win;
+  if (mine === 0 && theirs > 0) v -= w.win;
   if (s.field.trickRoom > 0) {
     // Trick Room helps whichever side is slower.
     const sign = Math.sign(averageActiveSpeed(s, 1) - averageActiveSpeed(s, 0));

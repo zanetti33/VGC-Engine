@@ -66,7 +66,7 @@ export function moveInfo(name: string): MoveInfo {
     accuracy: m.accuracy === true ? 1 : m.accuracy / 100,
     priority: m.priority,
     target,
-    isProtect: !!m.stallingMove && m.target === 'self',
+    isProtect: !!m.stallingMove && m.target === 'self' && m.id !== 'endure',
     isFakeOut: m.id === 'fakeout',
     flinchChance: m.secondary?.volatileStatus === 'flinch' ? (m.secondary.chance ?? 100) / 100 : 0,
     isSpread: target === 'all-foes' || target === 'all-others',

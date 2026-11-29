@@ -1,4 +1,4 @@
-import { activePokemon, type BattlePokemon, type BattleState, type SideID, type SlotID } from './state.js';
+import { activePokemon, type BattlePokemon, type BattleState, type SideID, type SlotID, type Terrain, type Weather } from './state.js';
 
 const INTIMIDATE_IMMUNE = new Set([
   'Clear Body',
@@ -38,14 +38,29 @@ export function intimidate(state: BattleState, side: SideID) {
 export function onSwitchIn(state: BattleState, side: SideID, p: BattlePokemon) {
   const ab = p.set.ability;
   if (ab === 'Intimidate') intimidate(state, side);
-  else if (ab === 'Drought' || ab === 'Orichalcum Pulse') state.field.weather = 'Sun';
-  else if (ab === 'Drizzle') state.field.weather = 'Rain';
-  else if (ab === 'Sand Stream') state.field.weather = 'Sand';
-  else if (ab === 'Snow Warning') state.field.weather = 'Snow';
-  else if (ab === 'Electric Surge' || ab === 'Hadron Engine') state.field.terrain = 'Electric';
-  else if (ab === 'Grassy Surge') state.field.terrain = 'Grassy';
-  else if (ab === 'Psychic Surge') state.field.terrain = 'Psychic';
-  else if (ab === 'Misty Surge') state.field.terrain = 'Misty';
+  else if (ab === 'Drought' || ab === 'Orichalcum Pulse') setWeather(state, p, 'Sun');
+  else if (ab === 'Drizzle') setWeather(state, p, 'Rain');
+  else if (ab === 'Sand Stream') setWeather(state, p, 'Sand');
+  else if (ab === 'Snow Warning') setWeather(state, p, 'Snow');
+  else if (ab === 'Electric Surge' || ab === 'Hadron Engine') setTerrain(state, p, 'Electric');
+  else if (ab === 'Grassy Surge') setTerrain(state, p, 'Grassy');
+  else if (ab === 'Psychic Surge') setTerrain(state, p, 'Psychic');
+  else if (ab === 'Misty Surge') setTerrain(state, p, 'Misty');
+}
+
+const WEATHER_ROCK: Record<string, string> = { Sun: 'Heat Rock', Rain: 'Damp Rock', Sand: 'Smooth Rock', Snow: 'Icy Rock' };
+const STRONG_WEATHER = new Set(['Harsh Sunshine', 'Heavy Rain', 'Strong Winds']);
+
+/** Weather lasts 5 turns (8 with the matching rock), counting the turn it is set. */
+export function setWeather(state: BattleState, setter: BattlePokemon, weather: Weather) {
+  if (state.field.weather && STRONG_WEATHER.has(state.field.weather) && !STRONG_WEATHER.has(weather)) return;
+  state.field.weather = weather;
+  state.field.weatherTurns = setter.set.item === WEATHER_ROCK[weather] ? 8 : 5;
+}
+
+export function setTerrain(state: BattleState, setter: BattlePokemon, terrain: Terrain) {
+  state.field.terrain = terrain;
+  state.field.terrainTurns = setter.set.item === 'Terrain Extender' ? 8 : 5;
 }
 
 /** Ruin abilities affect everyone else on the field, including the holder's ally. */

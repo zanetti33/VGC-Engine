@@ -1,20 +1,28 @@
 import { damage, koChance } from '../calc/damage.js';
 import { dex, megaForme, moveInfo } from '../data.js';
 import type { BoostID } from '../types.js';
-import { onSwitchIn } from './abilities.js';
-import type { Action, JointAction } from './actions.js';
+import { onSwitchIn, setTerrain, setWeather } from './abilities.js';
+import type { Action, JointAction, SlotRef } from './actions.js';
 import {
   activePokemon,
   benchOf,
   cloneState,
   computeStats,
+  isGrounded,
   isUp,
+  loseItem,
+  typesOf,
   type BattlePokemon,
   type BattleState,
   type SideID,
   type SlotID,
   type Status,
+  type Terrain,
+  type Weather,
 } from './state.js';
+
+type MoveData = ReturnType<typeof dex.moves.get>;
+type MoveAction = Extract<Action, { kind: 'move' }>;
 
 /** Turn a Pokémon into its Mega forme: new species, ability and stats (HP is unchanged). */
 export function megaEvolve(p: BattlePokemon) {
@@ -28,25 +36,6 @@ export function megaEvolve(p: BattlePokemon) {
 
 const BOOST_MULT = (stage: number) => (stage >= 0 ? (2 + stage) / 2 : 2 / (2 - stage));
 
-export function effectiveSpeed(state: BattleState, side: SideID, p: BattlePokemon): number {
-  let spe = p.stats.spe * BOOST_MULT(p.boosts.spe ?? 0);
-  if (state.sides[side].tailwind > 0) spe *= 2;
-  if (p.set.item === 'Choice Scarf') spe *= 1.5;
-  const w = state.field.weather;
-  const ab = p.set.ability;
-  if (
-    (ab === 'Chlorophyll' && (w === 'Sun' || w === 'Harsh Sunshine')) ||
-    (ab === 'Swift Swim' && (w === 'Rain' || w === 'Heavy Rain')) ||
-    (ab === 'Sand Rush' && w === 'Sand') ||
-    (ab === 'Slush Rush' && w === 'Snow') ||
-    (ab === 'Surge Surfer' && state.field.terrain === 'Electric')
-  )
-    spe *= 2;
-  if (paradoxBoostsSpeed(state, p)) spe *= 1.5;
-  if (p.status === 'par') spe *= 0.5;
-  return Math.floor(spe);
-}
-
 /** Protosynthesis / Quark Drive boost Speed by 1.5x when Speed is the highest stat. */
 function paradoxBoostsSpeed(state: BattleState, p: BattlePokemon): boolean {
   const ab = p.set.ability;
@@ -59,90 +48,207 @@ function paradoxBoostsSpeed(state: BattleState, p: BattlePokemon): boolean {
   return spe > Math.max(atk, def, spa, spd);
 }
 
+export function effectiveSpeed(state: BattleState, side: SideID, p: BattlePokemon): number {
+  let spe = p.stats.spe * BOOST_MULT(p.boosts.spe ?? 0);
+  if (state.sides[side].tailwind > 0) spe *= 2;
+  if (p.set.item === 'Choice Scarf') spe *= 1.5;
+  if (p.set.item === 'Iron Ball') spe *= 0.5;
+  const w = state.field.weather;
+  const ab = p.set.ability;
+  if (
+    (ab === 'Chlorophyll' && (w === 'Sun' || w === 'Harsh Sunshine')) ||
+    (ab === 'Swift Swim' && (w === 'Rain' || w === 'Heavy Rain')) ||
+    (ab === 'Sand Rush' && w === 'Sand') ||
+    (ab === 'Slush Rush' && w === 'Snow') ||
+    (ab === 'Surge Surfer' && state.field.terrain === 'Electric')
+  )
+    spe *= 2;
+  if (paradoxBoostsSpeed(state, p)) spe *= 1.5;
+  if (p.status === 'par' && ab !== 'Quick Feet') spe *= 0.5;
+  if (p.status && ab === 'Quick Feet') spe *= 1.5;
+  return Math.floor(spe);
+}
+
 export function movePriority(state: BattleState, p: BattlePokemon, move: string): number {
   const info = moveInfo(move);
+  const data = dex.moves.get(move);
   let pr = info.priority;
   if (p.set.ability === 'Prankster' && info.category === 'Status') pr += 1;
-  if (info.name === 'Grassy Glide' && state.field.terrain === 'Grassy') pr += 1;
-  if (p.set.ability === 'Gale Wings' && p.hp >= p.stats.hp && dex.moves.get(move).type === 'Flying') pr += 1;
+  if (data.id === 'grassyglide' && state.field.terrain === 'Grassy' && isGrounded(p, state)) pr += 1;
+  if (p.set.ability === 'Gale Wings' && p.hp >= p.stats.hp && data.type === 'Flying') pr += 1;
+  if (p.set.ability === 'Triage' && (data.flags.heal || data.drain)) pr += 3;
   return pr;
 }
 
-interface Mover {
-  side: SideID;
-  slot: SlotID;
-  index: number;
-  action: Extract<Action, { kind: 'move' }>;
-  priority: number;
-  speed: number;
+/** Hit chance before Protect, including weather and accuracy-changing abilities and items. */
+export function accuracy(state: BattleState, attacker: BattlePokemon, target: BattlePokemon, data: MoveData): number {
+  if (data.accuracy === true) return 1;
+  if (attacker.set.ability === 'No Guard' || target.set.ability === 'No Guard') return 1;
+  const w = state.field.weather;
+  if (data.id === 'hurricane' || data.id === 'thunder') {
+    if (w === 'Rain' || w === 'Heavy Rain') return 1;
+    if (w === 'Sun' || w === 'Harsh Sunshine') return 0.5;
+  }
+  if (data.id === 'blizzard' && w === 'Snow') return 1;
+  if (data.id === 'toxic' && typesOf(attacker).includes('Poison')) return 1;
+  let acc = data.accuracy / 100;
+  if (attacker.set.ability === 'Compound Eyes') acc *= 1.3;
+  if (attacker.set.ability === 'Hustle' && data.category === 'Physical') acc *= 0.8;
+  if (attacker.set.item === 'Wide Lens') acc *= 1.1;
+  return Math.min(1, acc);
 }
 
 function clampBoost(v: number) {
   return Math.max(-6, Math.min(6, v));
 }
 
-function applyBoosts(p: BattlePokemon, boosts: Partial<Record<string, number>> | undefined, scale = 1) {
+/** Apply stat stage changes. `fromFoe` drops can be blocked (Clear Body) and trigger Defiant / Competitive. */
+export function applyBoosts(p: BattlePokemon, boosts: Partial<Record<string, number>> | undefined, fromFoe = false) {
   if (!boosts) return;
+  let dropped = false;
   for (const [k, v] of Object.entries(boosts)) {
     if (k === 'accuracy' || k === 'evasion' || v === undefined) continue;
     const key = k as BoostID;
-    if (p.set.ability === 'Clear Body' && v < 0) continue;
+    if (fromFoe && v < 0) {
+      const ab = p.set.ability;
+      if (ab === 'Clear Body' || ab === 'White Smoke' || ab === 'Full Metal Body' || p.set.item === 'Clear Amulet') continue;
+      if (ab === 'Hyper Cutter' && key === 'atk') continue;
+    }
     const delta = p.set.ability === 'Contrary' ? -v : p.set.ability === 'Simple' ? v * 2 : v;
-    p.boosts[key] = clampBoost((p.boosts[key] ?? 0) + delta * scale);
+    p.boosts[key] = clampBoost((p.boosts[key] ?? 0) + delta);
+    if (delta < 0) dropped = true;
+  }
+  if (fromFoe && dropped) {
+    if (p.set.ability === 'Defiant') p.boosts.atk = clampBoost((p.boosts.atk ?? 0) + 2);
+    if (p.set.ability === 'Competitive') p.boosts.spa = clampBoost((p.boosts.spa ?? 0) + 2);
   }
 }
 
-function statusImmune(p: BattlePokemon, status: Status, moveId: string): boolean {
-  const types = p.terastallized && p.set.teraType ? [p.set.teraType] : dex.species.get(p.set.species).types;
+function powderImmune(p: BattlePokemon): boolean {
+  return typesOf(p).includes('Grass') || p.set.item === 'Safety Goggles' || p.set.ability === 'Overcoat';
+}
+
+function statusImmune(s: BattleState, p: BattlePokemon, status: Status, moveId: string): boolean {
+  const types = typesOf(p);
   if (p.status) return true;
-  if (status === 'par' && types.includes('Electric')) return true;
-  if (status === 'brn' && types.includes('Fire')) return true;
-  if ((status === 'psn' || status === 'tox') && (types.includes('Poison') || types.includes('Steel'))) return true;
-  if (status === 'frz' && types.includes('Ice')) return true;
-  if (moveId === 'thunderwave' && types.includes('Ground')) return true;
-  if (dex.moves.get(moveId).flags.powder && (types.includes('Grass') || p.set.item === 'Safety Goggles' || p.set.ability === 'Overcoat'))
+  if (p.set.ability === 'Purifying Salt' || p.set.ability === 'Comatose') return true;
+  if (isGrounded(p, s) && s.field.terrain === 'Misty') return true;
+  if (status === 'slp' && isGrounded(p, s) && s.field.terrain === 'Electric') return true;
+  if (status === 'par' && (types.includes('Electric') || p.set.ability === 'Limber')) return true;
+  if (status === 'brn' && (types.includes('Fire') || p.set.ability === 'Water Veil' || p.set.ability === 'Water Bubble')) return true;
+  if ((status === 'psn' || status === 'tox') && (types.includes('Poison') || types.includes('Steel') || p.set.ability === 'Immunity'))
     return true;
-  if (status === 'slp' && (p.set.ability === 'Insomnia' || p.set.ability === 'Vital Spirit' || p.set.ability === 'Sweet Veil')) return true;
+  if (status === 'frz' && (types.includes('Ice') || p.set.ability === 'Magma Armor')) return true;
+  if (moveId === 'thunderwave' && types.includes('Ground')) return true;
+  if (dex.moves.get(moveId).flags.powder && powderImmune(p)) return true;
+  if (status === 'slp' && ['Insomnia', 'Vital Spirit', 'Sweet Veil'].includes(p.set.ability ?? '')) return true;
   return false;
 }
 
-/** Chance that a Pokémon gets to act at all this turn because of its status. */
-function statusActChance(p: BattlePokemon, move: string): number {
-  if (p.status === 'slp') return move === 'Sleep Talk' ? 1 : 0;
+function inflict(p: BattlePokemon, status: Status) {
+  p.status = status;
+  p.sleepTurns = 0;
+  p.toxicCounter = 0;
+}
+
+/**
+ * Chance that a Pokémon gets to act this turn because of its status. Sleep lasts 1-3 turns, so on
+ * the k-th attempt after falling asleep the chance of being awake is (k-1)/3.
+ */
+function statusActChance(p: BattlePokemon, data: MoveData): number {
+  if (p.status === 'slp') {
+    if (data.id === 'sleeptalk') return 1;
+    p.sleepTurns += 1;
+    const awake = Math.min(1, (p.sleepTurns - 1) / 3);
+    if (p.sleepTurns >= 4) p.status = undefined;
+    return awake;
+  }
   if (p.status === 'frz') return 0.2;
   if (p.status === 'par') return 0.75;
   return 1;
 }
 
+const WEATHER_MOVES: Record<string, Weather> = { raindance: 'Rain', sunnyday: 'Sun', sandstorm: 'Sand', snowscape: 'Snow', snow: 'Snow' };
+const TERRAIN_MOVES: Record<string, Terrain> = {
+  electricterrain: 'Electric',
+  grassyterrain: 'Grassy',
+  psychicterrain: 'Psychic',
+  mistyterrain: 'Misty',
+};
+/** Stat drops that the data files implement in code rather than as a `boosts` field. */
+const EXTRA_TARGET_BOOSTS: Record<string, Partial<Record<BoostID, number>>> = {
+  partingshot: { atk: -1, spa: -1 },
+  memento: { atk: -2, spa: -2 },
+};
+
+const REDIRECT_IMMUNE_ABILITIES = new Set(['Stalwart', 'Propeller Tail']);
+
+interface Mover {
+  side: SideID;
+  slot: SlotID;
+  index: number;
+  action: MoveAction;
+}
+
+interface WeightedTarget {
+  t: BattlePokemon;
+  w: number;
+}
+
+interface Redirect {
+  id: string;
+  chance: number;
+  powder: boolean;
+}
+
+/** Per-turn bookkeeping for effects that only last until the end of the turn. */
+class TurnContext {
+  flinch = new Map<string, number>();
+  protecting = new Map<string, { chance: number; kind: string }>();
+  helped = new Map<string, number>();
+  moved = new Set<string>();
+  protectedNow = new Set<string>();
+  chosen = new Map<string, Action>();
+  wideGuard: [number, number] = [0, 0];
+  quickGuard: [number, number] = [0, 0];
+  redirect: [Redirect | undefined, Redirect | undefined] = [undefined, undefined];
+}
+
+function needsCharge(s: BattleState, p: BattlePokemon, data: MoveData): boolean {
+  if (!data.flags.charge) return false;
+  if (p.set.item === 'Power Herb') return false;
+  const w = s.field.weather;
+  if ((data.id === 'solarbeam' || data.id === 'solarblade') && (w === 'Sun' || w === 'Harsh Sunshine')) return false;
+  if (data.id === 'electroshot' && (w === 'Rain' || w === 'Heavy Rain')) return false;
+  return true;
+}
+
 /**
  * Resolve one turn in expectation: damage is applied as (mean roll × probability of hitting), and each
  * Pokémon carries a probability of still standing. This keeps the payoff smooth for the matrix search.
+ *
+ * Speed ties go to side 1 (the opponent), which keeps recommendations on the safe side.
  */
 export function resolveTurn(input: BattleState, actions: [JointAction, JointAction]): BattleState {
   const s = cloneState(input);
+  const ctx = new TurnContext();
   const startedActive = new Set<string>();
   for (const side of [0, 1] as SideID[])
     for (const slot of [0, 1] as SlotID[]) {
       const p = activePokemon(s, side, slot);
-      if (p) startedActive.add(p.id);
+      if (!p) continue;
+      startedActive.add(p.id);
+      ctx.chosen.set(p.id, actions[side][slot]);
     }
 
-  // Terastallization and switches happen before any move.
+  // Switches and Terastallization happen before any move.
   for (const side of [0, 1] as SideID[])
     for (const slot of [0, 1] as SlotID[]) {
       const a = actions[side][slot];
       const p = activePokemon(s, side, slot);
       if (!p) continue;
-      if (a.kind === 'move' && a.tera && p.set.teraType) p.terastallized = true;
-      if (a.kind === 'switch') {
-        p.boosts = {};
-        p.protectedLastTurn = false;
-        s.sides[side].active[slot] = a.to;
-        const incoming = s.sides[side].team[a.to];
-        incoming.freshlyIn = true;
-        incoming.protectedLastTurn = false;
-        onSwitchIn(s, side, incoming);
-      }
+      if (a.kind === 'move' && a.tera && p.set.teraType && !s.sides[side].team.some((x) => x.terastallized)) p.terastallized = true;
+      if (a.kind === 'switch' && isUp(s.sides[side].team[a.to]) && !s.sides[side].active.includes(a.to)) switchOut(s, side, slot, a.to);
     }
 
   // Mega Evolution happens after switches and before moves, fastest first, and uses the new
@@ -160,158 +266,366 @@ export function resolveTurn(input: BattleState, actions: [JointAction, JointActi
     onSwitchIn(s, side, p);
   }
 
-  const movers: Mover[] = [];
+  const pending: Mover[] = [];
   for (const side of [0, 1] as SideID[])
     for (const slot of [0, 1] as SlotID[]) {
       const a = actions[side][slot];
       const index = s.sides[side].active[slot];
       if (a.kind !== 'move' || index === null) continue;
-      const p = s.sides[side].team[index];
-      if (!isUp(p)) continue;
-      movers.push({ side, slot, index, action: a, priority: movePriority(s, p, a.move), speed: effectiveSpeed(s, side, p) });
-    }
-  const trickRoom = s.field.trickRoom > 0;
-  movers.sort((x, y) => y.priority - x.priority || (trickRoom ? x.speed - y.speed : y.speed - x.speed));
-
-  const flinch = new Map<string, number>();
-  const protecting = new Map<string, number>();
-  const helped = new Map<string, number>();
-  const moved = new Set<string>();
-  const protectedNow = new Set<string>();
-
-  for (const m of movers) {
-    const p = s.sides[m.side].team[m.index];
-    // The Pokémon may have been switched out of this slot or knocked out before acting.
-    if (s.sides[m.side].active[m.slot] !== m.index || !isUp(p)) continue;
-    const act = p.alive * (1 - (flinch.get(p.id) ?? 0)) * statusActChance(p, m.action.move);
-    moved.add(p.id);
-    if (act <= 0) continue;
-    const info = moveInfo(m.action.move);
-    const data = dex.moves.get(m.action.move);
-    const foe = (1 - m.side) as SideID;
-    const allySlot = (1 - m.slot) as SlotID;
-
-    if (info.isProtect) {
-      const success = act * (p.protectedLastTurn ? 1 / 3 : 1);
-      protecting.set(p.id, success);
-      if (success >= 0.5) protectedNow.add(p.id);
-      continue;
-    }
-    if (data.id === 'helpinghand') {
-      const ally = activePokemon(s, m.side, allySlot);
-      if (ally) helped.set(ally.id, act);
-      continue;
-    }
-    if (data.id === 'fakeout' && !p.freshlyIn) continue; // fails after the first turn
-
-    if (act >= 0.5) {
-      const sd = s.sides[m.side];
-      if (data.id === 'tailwind') sd.tailwind = 4;
-      else if (data.id === 'trickroom') s.field.trickRoom = s.field.trickRoom > 0 ? 0 : 5;
-      else if (data.id === 'reflect') sd.reflect = p.set.item === 'Light Clay' ? 8 : 5;
-      else if (data.id === 'lightscreen') sd.lightScreen = p.set.item === 'Light Clay' ? 8 : 5;
-      else if (data.id === 'auroraveil' && s.field.weather === 'Snow') sd.auroraVeil = p.set.item === 'Light Clay' ? 8 : 5;
-      if (info.category === 'Status' && data.boosts && (data.target === 'self' || data.target === 'adjacentAllyOrSelf')) {
-        applyBoosts(p, data.boosts);
-      }
+      if (!isUp(s.sides[side].team[index])) continue;
+      pending.push({ side, slot, index, action: a });
     }
 
-    // Work out the targets.
-    let targets: BattlePokemon[] = [];
-    if (info.target === 'single-foe' || info.target === 'random-foe') {
-      const wanted = m.action.target && m.action.target.side === foe ? activePokemon(s, foe, m.action.target.slot) : undefined;
-      const fallback = activePokemon(s, foe, 0) ?? activePokemon(s, foe, 1);
-      const t = wanted ?? fallback;
-      if (t) targets = [t];
-    } else if (info.target === 'single-ally') {
-      const t = activePokemon(s, m.side, allySlot);
-      if (t) targets = [t];
-    } else if (info.target === 'all-foes') {
-      targets = [activePokemon(s, foe, 0), activePokemon(s, foe, 1)].filter((x): x is BattlePokemon => !!x);
-    } else if (info.target === 'all-others') {
-      targets = [activePokemon(s, foe, 0), activePokemon(s, foe, 1), activePokemon(s, m.side, allySlot)].filter(
-        (x): x is BattlePokemon => !!x,
-      );
-    }
-
-    const isAllyTarget = (t: BattlePokemon) => s.sides[m.side].team.includes(t);
-    for (const t of targets) {
-      const blocked = isAllyTarget(t) && info.target === 'single-ally' ? 0 : protecting.get(t.id) ?? 0;
-      const hit = act * info.accuracy * (1 - blocked);
-      if (hit <= 0) continue;
-
-      if (info.category === 'Status') {
-        if (data.status && !isAllyTarget(t) && hit >= 0.5 && !statusImmune(t, data.status as Status, data.id)) {
-          t.status = data.status as Status;
-        }
-        if (data.boosts && data.target !== 'self' && hit >= 0.5) applyBoosts(t, data.boosts);
-        continue;
-      }
-
-      const dmg = damage(s, m.side, p, t, m.action.move, {
-        helpingHand: (helped.get(p.id) ?? 0) >= 0.5,
-        multipleTargets: info.isSpread ? targets.length > 1 : undefined,
-      });
-      if (dmg.max <= 0) continue;
-      const pKo = koChance(dmg.rolls, t.hp);
-      t.alive *= 1 - hit * pKo;
-      t.hp = Math.max(0, t.hp - hit * dmg.mean);
-      if (t.hp <= 0) t.alive = 0;
-
-      if (!moved.has(t.id)) {
-        const f = data.id === 'fakeout' ? 1 : info.flinchChance;
-        const immune = t.set.ability === 'Inner Focus' || t.set.item === 'Covert Cloak' || t.set.ability === 'Shield Dust';
-        if (f > 0 && !immune) flinch.set(t.id, 1 - (1 - (flinch.get(t.id) ?? 0)) * (1 - hit * f));
-      }
-      const sec = data.secondary;
-      if (sec?.boosts && (sec.chance ?? 100) >= 100 && hit >= 0.5 && t.set.item !== 'Covert Cloak') applyBoosts(t, sec.boosts);
-      if (sec?.status && hit * ((sec.chance ?? 100) / 100) >= 0.5 && !statusImmune(t, sec.status as Status, data.id)) {
-        t.status = sec.status as Status;
-      }
-      if (data.drain) {
-        p.hp = Math.min(p.stats.hp, p.hp + hit * dmg.mean * (data.drain[0] / data.drain[1]));
-      }
-      if (data.recoil && p.set.ability !== 'Rock Head') {
-        p.hp = Math.max(0, p.hp - hit * dmg.mean * (data.recoil[0] / data.recoil[1]));
-      }
-    }
-    if (targets.length > 0 && act >= 0.5 && data.self?.boosts) applyBoosts(p, data.self.boosts);
+  // Gen 8+ recalculates Speed after every action (Tailwind, Icy Wind and friends take effect at once).
+  while (pending.length > 0) {
+    let best = 0;
+    for (let i = 1; i < pending.length; i++) if (before(s, pending[i], pending[best])) best = i;
+    const [m] = pending.splice(best, 1);
+    runMove(s, ctx, m);
   }
 
-  endOfTurn(s, startedActive, protectedNow);
+  endOfTurn(s, startedActive, ctx.protectedNow);
   return s;
 }
 
+function orderKey(s: BattleState, m: Mover) {
+  const p = s.sides[m.side].team[m.index];
+  return { priority: movePriority(s, p, m.action.move), speed: effectiveSpeed(s, m.side, p) };
+}
+
+/** True if mover a acts before mover b. */
+function before(s: BattleState, a: Mover, b: Mover): boolean {
+  const ka = orderKey(s, a);
+  const kb = orderKey(s, b);
+  if (ka.priority !== kb.priority) return ka.priority > kb.priority;
+  if (ka.speed !== kb.speed) return s.field.trickRoom > 0 ? ka.speed < kb.speed : ka.speed > kb.speed;
+  return a.side > b.side;
+}
+
+function switchOut(s: BattleState, side: SideID, slot: SlotID, to: number) {
+  const sd = s.sides[side];
+  const idx = sd.active[slot];
+  if (idx !== null) {
+    const out = sd.team[idx];
+    out.boosts = {};
+    out.protectedLastTurn = false;
+    out.lockedMove = undefined;
+    out.charging = undefined;
+    out.taunt = 0;
+    if (out.set.ability === 'Regenerator' && isUp(out)) out.hp = Math.min(out.stats.hp, out.hp + out.stats.hp / 3);
+    if (out.set.ability === 'Natural Cure') out.status = undefined;
+    if (out.status === 'tox') out.toxicCounter = 0;
+  }
+  sd.active[slot] = to;
+  const incoming = sd.team[to];
+  incoming.freshlyIn = true;
+  incoming.protectedLastTurn = false;
+  onSwitchIn(s, side, incoming);
+}
+
+function protectBlocks(data: MoveData, attacker: BattlePokemon): boolean {
+  if (!data.flags.protect) return false;
+  if (data.breaksProtect) return false;
+  if (attacker.set.ability === 'Unseen Fist' && data.flags.contact) return false;
+  return true;
+}
+
+function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
+  const p = s.sides[m.side].team[m.index];
+  // The Pokémon may have been switched out of this slot or knocked out before acting.
+  if (s.sides[m.side].active[m.slot] !== m.index || !isUp(p)) return;
+  const data = dex.moves.get(m.action.move);
+  const info = moveInfo(m.action.move);
+  ctx.moved.add(p.id);
+  const act = p.alive * (1 - (ctx.flinch.get(p.id) ?? 0)) * statusActChance(p, data);
+  if (act <= 0) return;
+  if (p.taunt > 0 && info.category === 'Status') return;
+  if (p.set.item === 'Assault Vest' && info.category === 'Status') return;
+  const foe = (1 - m.side) as SideID;
+  const allySlot = (1 - m.slot) as SlotID;
+  const sd = s.sides[m.side];
+  const priority = movePriority(s, p, m.action.move);
+  if (p.set.item?.startsWith('Choice') && info.category !== 'Status') p.lockedMove = info.name;
+
+  // Two-turn moves: charge now, attack next turn.
+  if (p.charging?.move === info.name) {
+    p.charging = undefined;
+  } else if (needsCharge(s, p, data)) {
+    p.charging = { move: info.name, target: m.action.target };
+    if (data.id === 'electroshot' || data.id === 'meteorbeam') applyBoosts(p, { spa: 1 });
+    return;
+  } else if (data.flags.charge) {
+    if (data.id === 'electroshot' || data.id === 'meteorbeam') applyBoosts(p, { spa: 1 });
+    if (p.set.item === 'Power Herb') loseItem(p);
+  }
+
+  // Protection and other moves that only matter for the rest of the turn.
+  if (info.isProtect) {
+    const chance = act * (p.protectedLastTurn ? 1 / 3 : 1);
+    ctx.protecting.set(p.id, { chance, kind: data.id });
+    if (chance >= 0.5) ctx.protectedNow.add(p.id);
+    return;
+  }
+  if (data.id === 'endure') return;
+  if (data.id === 'wideguard') {
+    ctx.wideGuard[m.side] = act;
+    return;
+  }
+  if (data.id === 'quickguard') {
+    ctx.quickGuard[m.side] = act;
+    return;
+  }
+  if (data.id === 'followme' || data.id === 'ragepowder') {
+    ctx.redirect[m.side] = { id: p.id, chance: act, powder: data.id === 'ragepowder' };
+    return;
+  }
+  if (data.id === 'helpinghand') {
+    const ally = activePokemon(s, m.side, allySlot);
+    if (ally) ctx.helped.set(ally.id, act);
+    return;
+  }
+  if ((data.id === 'fakeout' || data.id === 'firstimpression') && !p.freshlyIn) return; // only works on the first turn out
+  if (data.id === 'suckerpunch' || data.id === 'thunderclap') {
+    // Fails unless the target is about to use an attacking move.
+    const t = m.action.target ? activePokemon(s, m.action.target.side, m.action.target.slot) : undefined;
+    const chosen = t ? ctx.chosen.get(t.id) : undefined;
+    const attacking = chosen?.kind === 'move' && moveInfo(chosen.move).category !== 'Status';
+    if (!t || ctx.moved.has(t.id) || !attacking) return;
+  }
+
+  // Field and side effects of status moves.
+  if (act >= 0.5) {
+    if (data.sideCondition === 'tailwind') sd.tailwind = 4;
+    else if (data.sideCondition === 'reflect') sd.reflect = p.set.item === 'Light Clay' ? 8 : 5;
+    else if (data.sideCondition === 'lightscreen') sd.lightScreen = p.set.item === 'Light Clay' ? 8 : 5;
+    else if (data.sideCondition === 'auroraveil' && s.field.weather === 'Snow') sd.auroraVeil = p.set.item === 'Light Clay' ? 8 : 5;
+    if (data.pseudoWeather === 'trickroom') s.field.trickRoom = s.field.trickRoom > 0 ? 0 : 5;
+    const w = data.weather ? WEATHER_MOVES[data.weather.toLowerCase()] : undefined;
+    if (w) setWeather(s, p, w);
+    const t = data.terrain ? TERRAIN_MOVES[data.terrain] : undefined;
+    if (t) setTerrain(s, p, t);
+    if (info.category === 'Status' && data.boosts && (data.target === 'self' || data.target === 'adjacentAllyOrSelf')) {
+      applyBoosts(p, data.boosts);
+    }
+    if (data.heal && (data.target === 'self' || data.target === 'allies')) {
+      for (const x of data.target === 'allies' ? [p, activePokemon(s, m.side, allySlot)] : [p]) {
+        if (x) x.hp = Math.min(x.stats.hp, x.hp + (x.stats.hp * data.heal[0]) / data.heal[1]);
+      }
+    }
+  }
+
+  const targets = pickTargets(s, ctx, m, p, data, info.target);
+  const isAlly = (t: BattlePokemon) => sd.team.includes(t);
+  const spread = info.isSpread && targets.length > 1;
+  const pranksterBoosted = p.set.ability === 'Prankster' && info.category === 'Status';
+  let anyHit = 0;
+
+  for (const { t, w } of targets) {
+    const ally = isAlly(t);
+    let blocked = 0;
+    if (!(ally && info.target === 'single-ally')) {
+      const prot = ctx.protecting.get(t.id);
+      if (prot && protectBlocks(data, p)) {
+        blocked = prot.chance;
+        if (data.flags.contact && prot.kind === 'spikyshield') p.hp = Math.max(0, p.hp - (act * blocked * p.stats.hp) / 8);
+      }
+      const tSide = ally ? m.side : foe;
+      if (spread) blocked = 1 - (1 - blocked) * (1 - ctx.wideGuard[tSide]);
+      if (priority > 0 && !ally) blocked = 1 - (1 - blocked) * (1 - ctx.quickGuard[tSide]);
+    }
+    // Psychic Terrain stops priority moves into grounded foes.
+    if (!ally && priority > 0 && s.field.terrain === 'Psychic' && isGrounded(t, s)) continue;
+    const hit = act * w * accuracy(s, p, t, data) * (1 - blocked);
+    if (hit <= 0) continue;
+
+    if (info.category === 'Status') {
+      if (!ally && pranksterBoosted && typesOf(t).includes('Dark')) continue;
+      if (!ally && (t.set.ability === 'Good as Gold' || t.set.ability === 'Magic Bounce')) continue;
+      if (data.flags.powder && powderImmune(t)) continue;
+      if (hit < 0.5) continue;
+      if (data.status && !ally && !statusImmune(s, t, data.status as Status, data.id)) inflict(t, data.status as Status);
+      const boosts = data.boosts ?? EXTRA_TARGET_BOOSTS[data.id];
+      if (boosts && data.target !== 'self') applyBoosts(t, boosts, !ally);
+      if (data.volatileStatus === 'taunt' && !['Oblivious', 'Aroma Veil'].includes(t.set.ability ?? '')) {
+        if (t.set.item === 'Mental Herb') loseItem(t);
+        else t.taunt = ctx.moved.has(t.id) ? 4 : 3;
+      }
+      anyHit = Math.max(anyHit, hit);
+      continue;
+    }
+
+    const dmg = damage(s, m.side, p, t, m.action.move, {
+      helpingHand: (ctx.helped.get(p.id) ?? 0) >= 0.5,
+      multipleTargets: info.isSpread ? targets.length > 1 : undefined,
+    });
+    if (dmg.max <= 0) continue;
+    anyHit = Math.max(anyHit, hit);
+
+    // Focus Sash and Sturdy keep a full-HP Pokémon at 1 HP against a single hit.
+    let rolls = dmg.rolls;
+    const sash = t.hp >= t.stats.hp && !data.multihit && (t.set.item === 'Focus Sash' || t.set.ability === 'Sturdy');
+    if (sash) rolls = rolls.map((r) => Math.min(r, t.hp - 1));
+    const mean = rolls.reduce((a, b) => a + b, 0) / rolls.length;
+    const pKo = koChance(rolls, t.hp);
+    if (sash && hit >= 0.5 && dmg.max >= t.hp && t.set.item === 'Focus Sash') loseItem(t);
+    t.alive *= 1 - hit * pKo;
+    t.hp = Math.max(0, t.hp - hit * mean);
+    if (t.hp <= 0) t.alive = 0;
+
+    if (data.flags.contact && p.set.item !== 'Protective Pads' && p.set.ability !== 'Long Reach') {
+      if (t.set.item === 'Rocky Helmet') p.hp -= (hit * p.stats.hp) / 6;
+      if (t.set.ability === 'Rough Skin' || t.set.ability === 'Iron Barbs') p.hp -= (hit * p.stats.hp) / 8;
+    }
+    if (data.drain) p.hp = Math.min(p.stats.hp, p.hp + hit * mean * (data.drain[0] / data.drain[1]));
+    if (data.recoil && p.set.ability !== 'Rock Head' && p.set.ability !== 'Magic Guard') {
+      p.hp = Math.max(0, p.hp - hit * mean * (data.recoil[0] / data.recoil[1]));
+    }
+    if (!isUp(t)) continue;
+
+    if (t.set.item === 'Sitrus Berry' && t.hp <= t.stats.hp / 2) {
+      t.hp = Math.min(t.stats.hp, t.hp + t.stats.hp / 4);
+      loseItem(t);
+    }
+    if (t.set.ability === 'Stamina') applyBoosts(t, { def: 1 });
+    if (data.id === 'knockoff' && hit >= 0.5 && t.set.item && t.set.ability !== 'Sticky Hold' && !megaForme(t.set)) loseItem(t);
+
+    const shielded = t.set.item === 'Covert Cloak' || t.set.ability === 'Shield Dust';
+    if (!ctx.moved.has(t.id)) {
+      const f = data.id === 'fakeout' ? 1 : info.flinchChance;
+      if (f > 0 && !shielded && t.set.ability !== 'Inner Focus') {
+        ctx.flinch.set(t.id, 1 - (1 - (ctx.flinch.get(t.id) ?? 0)) * (1 - hit * f));
+      }
+    }
+    const sec = data.secondary;
+    if (sec && !shielded) {
+      const chance = ((sec.chance ?? 100) / 100) * (p.set.ability === 'Serene Grace' ? 2 : 1);
+      if (sec.boosts && chance >= 1 && hit >= 0.5) applyBoosts(t, sec.boosts, true);
+      if (sec.status && hit * chance >= 0.5 && !statusImmune(s, t, sec.status as Status, data.id)) inflict(t, sec.status as Status);
+    }
+  }
+
+  if (anyHit > 0 && info.category !== 'Status') {
+    if (p.set.item === 'Life Orb' && p.set.ability !== 'Magic Guard' && p.set.ability !== 'Sheer Force') p.hp -= (anyHit * p.stats.hp) / 10;
+    if (data.self?.boosts && act >= 0.5) applyBoosts(p, data.self.boosts);
+    if (data.secondary?.self?.boosts && (data.secondary.chance ?? 100) >= 100 && act >= 0.5) applyBoosts(p, data.secondary.self.boosts);
+  }
+  if (data.selfdestruct === 'always' && targets.length > 0) {
+    p.alive *= 1 - act;
+    if (act >= 0.5) p.hp = 0;
+  }
+  p.hp = Math.max(0, p.hp);
+  if (p.hp <= 0) p.alive = 0;
+
+  // Pivot moves (U-turn, Volt Switch, Parting Shot, Flip Turn) bring in the chosen bench Pokémon.
+  if (data.selfSwitch && isUp(p) && anyHit >= 0.5 && m.action.switchTo !== undefined) {
+    const to = m.action.switchTo;
+    if (isUp(sd.team[to]) && !sd.active.includes(to)) switchOut(s, m.side, m.slot, to);
+  }
+}
+
+function pickTargets(
+  s: BattleState,
+  ctx: TurnContext,
+  m: Mover,
+  p: BattlePokemon,
+  data: MoveData,
+  kind: ReturnType<typeof moveInfo>['target'],
+): WeightedTarget[] {
+  const foe = (1 - m.side) as SideID;
+  const allySlot = (1 - m.slot) as SlotID;
+  const up = (x: BattlePokemon | undefined): x is BattlePokemon => !!x;
+  if (kind === 'single-ally') {
+    const t = activePokemon(s, m.side, allySlot);
+    return t ? [{ t, w: 1 }] : [];
+  }
+  if (kind === 'all-foes') return [activePokemon(s, foe, 0), activePokemon(s, foe, 1)].filter(up).map((t) => ({ t, w: 1 }));
+  if (kind === 'all-others') {
+    return [activePokemon(s, foe, 0), activePokemon(s, foe, 1), activePokemon(s, m.side, allySlot)].filter(up).map((t) => ({ t, w: 1 }));
+  }
+  if (kind !== 'single-foe' && kind !== 'random-foe') return [];
+
+  const target: SlotRef | undefined = m.action.target ?? p.charging?.target;
+  const wanted = target && target.side === foe ? activePokemon(s, foe, target.slot) : undefined;
+  const t = wanted ?? activePokemon(s, foe, 0) ?? activePokemon(s, foe, 1);
+  if (!t) return [];
+
+  // Follow Me / Rage Powder pull single-target moves.
+  const r = ctx.redirect[foe];
+  if (!r) return [{ t, w: 1 }];
+  const redirector = ([0, 1] as SlotID[]).map((slot) => activePokemon(s, foe, slot)).find((x) => x?.id === r.id);
+  const ignores = REDIRECT_IMMUNE_ABILITIES.has(p.set.ability ?? '') || data.id === 'snipeshot' || (r.powder && powderImmune(p));
+  if (!redirector || redirector === t || ignores) return [{ t, w: 1 }];
+  return [
+    { t: redirector, w: r.chance },
+    { t, w: 1 - r.chance },
+  ].filter((x) => x.w > 0);
+}
+
 function endOfTurn(s: BattleState, startedActive: Set<string>, protectedNow: Set<string>) {
+  const w = s.field.weather;
   for (const side of [0, 1] as SideID[]) {
     const sd = s.sides[side];
     for (const slot of [0, 1] as SlotID[]) {
       const p = activePokemon(s, side, slot);
       if (!p) continue;
       const max = p.stats.hp;
+      const types = typesOf(p);
       const magicGuard = p.set.ability === 'Magic Guard';
+      if (
+        w === 'Sand' &&
+        !magicGuard &&
+        !types.some((t) => t === 'Rock' || t === 'Ground' || t === 'Steel') &&
+        !['Sand Veil', 'Sand Rush', 'Sand Force', 'Overcoat'].includes(p.set.ability ?? '') &&
+        p.set.item !== 'Safety Goggles'
+      )
+        p.hp -= max / 16;
+      if (s.field.terrain === 'Grassy' && isGrounded(p, s)) p.hp += max / 16;
+      if (p.set.item === 'Leftovers') p.hp += max / 16;
+      if (p.set.item === 'Black Sludge') p.hp += types.includes('Poison') ? max / 16 : -max / 8;
       if (!magicGuard) {
         if (p.status === 'brn') p.hp -= max / 16;
-        if (p.status === 'psn' && p.set.ability !== 'Poison Heal') p.hp -= max / 8;
-        if (p.status === 'tox' && p.set.ability !== 'Poison Heal') p.hp -= max / 16;
+        if ((p.status === 'psn' || p.status === 'tox') && p.set.ability === 'Poison Heal') p.hp += max / 8;
+        else if (p.status === 'psn') p.hp -= max / 8;
+        else if (p.status === 'tox') {
+          p.toxicCounter = Math.min(15, p.toxicCounter + 1);
+          p.hp -= (max * p.toxicCounter) / 16;
+        }
       }
-      if (p.set.item === 'Leftovers') p.hp += max / 16;
-      if (s.field.terrain === 'Grassy' && !dex.species.get(p.set.species).types.includes('Flying')) p.hp += max / 16;
       p.hp = Math.max(0, Math.min(max, p.hp));
       if (p.hp <= 0) p.alive = 0;
       p.protectedLastTurn = protectedNow.has(p.id);
+      if (p.taunt > 0) p.taunt -= 1;
       if (startedActive.has(p.id)) p.freshlyIn = false;
     }
     sd.tailwind = Math.max(0, sd.tailwind - 1);
     sd.reflect = Math.max(0, sd.reflect - 1);
     sd.lightScreen = Math.max(0, sd.lightScreen - 1);
     sd.auroraVeil = Math.max(0, sd.auroraVeil - 1);
+  }
+  if (s.field.weatherTurns !== undefined) {
+    s.field.weatherTurns -= 1;
+    if (s.field.weatherTurns <= 0) {
+      s.field.weather = undefined;
+      s.field.weatherTurns = undefined;
+    }
+  }
+  if (s.field.terrainTurns !== undefined) {
+    s.field.terrainTurns -= 1;
+    if (s.field.terrainTurns <= 0) {
+      s.field.terrain = undefined;
+      s.field.terrainTurns = undefined;
+    }
+  }
+  s.field.trickRoom = Math.max(0, s.field.trickRoom - 1);
 
-    // Replace fainted Pokémon with the first healthy bench member.
+  // Replace fainted Pokémon with the healthiest bench member.
+  for (const side of [0, 1] as SideID[]) {
+    const sd = s.sides[side];
+    const health = (i: number) => (sd.team[i].alive * sd.team[i].hp) / sd.team[i].stats.hp;
     for (const slot of [0, 1] as SlotID[]) {
       const idx = sd.active[slot];
       if (idx !== null && isUp(sd.team[idx])) continue;
-      const bench = benchOf(s, side);
+      const bench = benchOf(s, side).sort((a, b) => health(b) - health(a));
       sd.active[slot] = bench.length > 0 ? bench[0] : null;
       if (bench.length > 0) {
         sd.team[bench[0]].freshlyIn = true;
@@ -319,6 +633,5 @@ function endOfTurn(s: BattleState, startedActive: Set<string>, protectedNow: Set
       }
     }
   }
-  s.field.trickRoom = Math.max(0, s.field.trickRoom - 1);
   s.turn += 1;
 }

@@ -1,4 +1,4 @@
-import { megaForme, moveInfo } from '../data.js';
+import { dex, megaForme, moveInfo } from '../data.js';
 import { activePokemon, benchOf, type BattleState, type SideID, type SlotID } from './state.js';
 
 export interface SlotRef {
@@ -7,7 +7,15 @@ export interface SlotRef {
 }
 
 export type Action =
-  | { kind: 'move'; move: string; target?: SlotRef; tera?: boolean; mega?: boolean }
+  | {
+      kind: 'move';
+      move: string;
+      target?: SlotRef;
+      tera?: boolean;
+      mega?: boolean;
+      /** For pivot moves (U-turn, Parting Shot...): the bench Pokémon to bring in. */
+      switchTo?: number;
+    }
   | { kind: 'switch'; to: number }
   | { kind: 'pass' };
 
@@ -29,9 +37,16 @@ export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts
   const foe = (1 - side) as SideID;
   const ally = activePokemon(state, side, (1 - slot) as SlotID);
   const out: Action[] = [];
+  const bench = benchOf(state, side);
+  // A charging two-turn move must be released this turn.
+  if (me.charging) return [{ kind: 'move', move: me.charging.move, target: me.charging.target }];
   for (const name of me.set.moves) {
     const info = moveInfo(name);
-    const base: Action[] = [];
+    const data = dex.moves.get(name);
+    if (me.lockedMove && me.set.item?.startsWith('Choice') && info.name !== me.lockedMove) continue;
+    if (info.category === 'Status' && (me.taunt > 0 || me.set.item === 'Assault Vest')) continue;
+    if ((data.id === 'fakeout' || data.id === 'firstimpression') && !me.freshlyIn) continue;
+    let base: Action[] = [];
     if (info.target === 'single-foe') {
       for (const s of [0, 1] as SlotID[]) {
         if (activePokemon(state, foe, s)) base.push({ kind: 'move', move: info.name, target: { side: foe, slot: s } });
@@ -40,6 +55,9 @@ export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts
       if (ally) base.push({ kind: 'move', move: info.name, target: { side, slot: (1 - slot) as SlotID } });
     } else {
       base.push({ kind: 'move', move: info.name });
+    }
+    if (data.selfSwitch && bench.length > 0) {
+      base = base.flatMap((a) => bench.map((to) => ({ ...a, switchTo: to }) as Action));
     }
     out.push(...base);
     if (opts.tera && !opts.teraUsed && me.set.teraType && !me.terastallized && info.category !== 'Status') {
@@ -50,7 +68,7 @@ export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts
       out.push(...base.map((a) => ({ ...a, mega: true }) as Action));
     }
   }
-  if (opts.switches) for (const to of benchOf(state, side)) out.push({ kind: 'switch', to });
+  if (opts.switches) for (const to of bench) out.push({ kind: 'switch', to });
   if (out.length === 0) out.push({ kind: 'pass' });
   return out;
 }
@@ -61,7 +79,9 @@ export function jointActions(state: BattleState, side: SideID, opts: EnumerateOp
   const out: JointAction[] = [];
   for (const x of a)
     for (const y of b) {
-      if (x.kind === 'switch' && y.kind === 'switch' && x.to === y.to) continue;
+      const inX = x.kind === 'switch' ? x.to : x.kind === 'move' ? x.switchTo : undefined;
+      const inY = y.kind === 'switch' ? y.to : y.kind === 'move' ? y.switchTo : undefined;
+      if (inX !== undefined && inX === inY) continue;
       // Only one Pokémon can Terastallize.
       if (x.kind === 'move' && y.kind === 'move' && x.tera && y.tera) continue;
       // Only one Mega Evolution per side.
@@ -85,5 +105,10 @@ export function describeAction(state: BattleState, side: SideID, slot: SlotID, a
     const name = t ? t.set.nickname ?? t.set.species : `slot ${a.target.slot + 1}`;
     target = a.target.side === side ? ` → ally ${name}` : ` → ${name}`;
   }
-  return `${who}: ${a.mega ? 'Mega + ' : ''}${a.tera ? 'Tera + ' : ''}${a.move}${target}`;
+  let pivot = '';
+  if (a.switchTo !== undefined) {
+    const p = state.sides[side].team[a.switchTo];
+    pivot = ` (then ${p.set.nickname ?? p.set.species})`;
+  }
+  return `${who}: ${a.mega ? 'Mega + ' : ''}${a.tera ? 'Tera + ' : ''}${a.move}${target}${pivot}`;
 }

@@ -18,6 +18,12 @@ export interface PokemonStateInput {
   /** True if it has already been on the field a turn (Fake Out no longer works). */
   notFresh?: boolean;
   protectedLastTurn?: boolean;
+  /** Turns of Taunt left. */
+  taunt?: number;
+  /** Move a Choice item holder is locked into. */
+  lockedMove?: string;
+  /** The item was used up or knocked off. */
+  itemLost?: boolean;
 }
 
 export interface SideStateInput {
@@ -83,7 +89,10 @@ function buildSide(tag: string, team: TeamMember[], input: SideStateInput, sprea
       p.terastallized = !!st.terastallized;
       p.freshlyIn = !st.notFresh;
       p.protectedLastTurn = !!st.protectedLastTurn;
+      p.taunt = st.taunt ?? 0;
+      p.lockedMove = st.lockedMove;
       if (st.megaEvolved && megaForme(p.set)) megaEvolve(p);
+      if (st.itemLost) p.set = { ...p.set, item: undefined };
     }
     return p;
   });

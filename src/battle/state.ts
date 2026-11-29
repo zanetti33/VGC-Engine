@@ -1,5 +1,5 @@
 import { Pokemon } from '@smogon/calc';
-import { GEN } from '../data.js';
+import { dex, GEN } from '../data.js';
 import type { BoostID, Spread, StatsTable, TeamMember } from '../types.js';
 import { fullStats } from '../types.js';
 
@@ -28,6 +28,16 @@ export interface BattlePokemon {
   protectedLastTurn: boolean;
   terastallized: boolean;
   megaEvolved: boolean;
+  /** Action attempts made while asleep (sleep lasts 1-3 turns). */
+  sleepTurns: number;
+  /** Badly poisoned counter (1/16, 2/16, ... per turn). */
+  toxicCounter: number;
+  /** Turns of Taunt left (0 = not taunted). */
+  taunt: number;
+  /** Move a Choice item holder is locked into. */
+  lockedMove?: string;
+  /** Two-turn move being charged, released next turn. */
+  charging?: { move: string; target?: { side: SideID; slot: SlotID } };
 }
 
 export interface SideState {
@@ -40,9 +50,15 @@ export interface SideState {
   auroraVeil: number;
 }
 
+export type Weather = 'Sun' | 'Rain' | 'Sand' | 'Snow' | 'Harsh Sunshine' | 'Heavy Rain' | 'Strong Winds';
+export type Terrain = 'Electric' | 'Grassy' | 'Psychic' | 'Misty';
+
 export interface FieldState {
-  weather?: 'Sun' | 'Rain' | 'Sand' | 'Snow' | 'Harsh Sunshine' | 'Heavy Rain' | 'Strong Winds';
-  terrain?: 'Electric' | 'Grassy' | 'Psychic' | 'Misty';
+  weather?: Weather;
+  /** Turns of weather left (undefined = unlimited, e.g. a board description without a count). */
+  weatherTurns?: number;
+  terrain?: Terrain;
+  terrainTurns?: number;
   trickRoom: number;
 }
 
@@ -77,6 +93,9 @@ export function makeBattlePokemon(sideTag: string, set: TeamMember, spread?: Spr
     protectedLastTurn: false,
     terastallized: false,
     megaEvolved: false,
+    sleepTurns: 0,
+    toxicCounter: 0,
+    taunt: 0,
   };
 }
 
@@ -92,6 +111,8 @@ export function cloneState(s: BattleState): BattleState {
       ...side,
       active: [...side.active] as [number | null, number | null],
       team: side.team.map((p) => ({ ...p, boosts: { ...p.boosts } })),
+      // `set` objects are shared between clones: code that changes a set (Mega Evolution, losing an
+      // item) must replace p.set with a copy rather than mutate it.
     })) as [SideState, SideState],
   };
 }
@@ -113,4 +134,24 @@ export function isUp(p: BattlePokemon): boolean {
 export function benchOf(s: BattleState, side: SideID): number[] {
   const sd = s.sides[side];
   return sd.team.map((_, i) => i).filter((i) => !sd.active.includes(i) && isUp(sd.team[i]));
+}
+
+/** Current types, taking Terastallization into account. */
+export function typesOf(p: BattlePokemon): string[] {
+  if (p.terastallized && p.set.teraType && p.set.teraType !== 'Stellar') return [p.set.teraType];
+  return [...dex.species.get(p.set.species).types];
+}
+
+export function isGrounded(p: BattlePokemon, s: BattleState): boolean {
+  void s;
+  if (p.set.item === 'Iron Ball') return true;
+  if (typesOf(p).includes('Flying')) return false;
+  if (p.set.ability === 'Levitate' || p.set.item === 'Air Balloon') return false;
+  return true;
+}
+
+/** Replace a Pokémon's item (consumed berry, popped Sash, knocked off) without touching shared sets. */
+export function loseItem(p: BattlePokemon) {
+  if (!p.set.item) return;
+  p.set = { ...p.set, item: undefined };
 }
