@@ -1,0 +1,53 @@
+Tornadus @ Covert Cloak
+Ability: Prankster
+Tera Type: Ghost
+Timid Nature
+- Bleakwind Storm
+- Tailwind
+- Taunt
+- Protect
+
+Chi-Yu @ Choice Specs
+Ability: Beads of Ruin
+Tera Type: Fire
+Modest Nature
+- Heat Wave
+- Dark Pulse
+- Overheat
+- Snarl
+
+Iron Hands @ Assault Vest
+Ability: Quark Drive
+Tera Type: Grass
+Adamant Nature
+- Fake Out
+- Drain Punch
+- Wild Charge
+- Heavy Slam
+
+Gholdengo @ Life Orb
+Ability: Good as Gold
+Tera Type: Steel
+Modest Nature
+- Make It Rain
+- Shadow Ball
+- Nasty Plot
+- Protect
+
+Amoonguss @ Sitrus Berry
+Ability: Regenerator
+Tera Type: Water
+Sassy Nature
+- Spore
+- Rage Powder
+- Pollen Puff
+- Protect
+
+Landorus-Therian @ Life Orb
+Ability: Intimidate
+Tera Type: Steel
+Adamant Nature
+- Stomping Tantrum
+- Rock Slide
+- Protect
+- Stone Edge

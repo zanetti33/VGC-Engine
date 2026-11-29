@@ -1,0 +1,65 @@
+# Roadmap
+
+The engine answers one question: **given the current board, what should my two active Pokémon do this turn?**
+It knows everything about my team and only the open team sheet (species, ability, item, moves, Tera type, nature where given) about the opponent's.
+
+## Milestones
+
+### M1: Inputs (done in v0.1)
+- [x] Parse Showdown export format for my full team (EVs, IVs, nature, Tera type, level).
+- [x] Parse the opponent's open team sheet in the same format (EVs/IVs omitted).
+- [x] Parse a CSV spreadsheet export of a team (one row per Pokémon).
+- [x] Validate species, moves, items and abilities against game data and report typos.
+
+### M2: Damage calculation (done in v0.1)
+- [x] Wrap `@smogon/calc` (Gen 9, doubles) for every attacker × move × target.
+- [x] Doubles rules: spread-move 0.75× modifier, Helping Hand, screens, weather, terrain, Tailwind, Trick Room.
+- [x] Expected damage = mean roll × accuracy, plus min/max and KO chances for reporting.
+
+### M3: Opponent stat inference (basic in v0.1)
+- [x] Heuristic spreads from nature + base stats + moveset (attacker / bulky attacker / support).
+- [x] Several weighted candidate spreads per Pokémon, so the search is robust to the unknown EVs.
+- [ ] User-supplied overrides (`spreads.json`) for known common spreads.
+- [ ] Import usage statistics (e.g. Smogon chaos JSON) for the most common real spreads.
+- [ ] Bayesian update of spread weights from observed damage and speed order during the game.
+
+### M4: Battle state and turn resolution (basic in v0.1)
+- [x] Board state: 2 actives per side, bench, HP, status, boosts, field conditions.
+- [x] Action enumeration: each move with each legal target, Protect variants, switches.
+- [x] Turn order: priority, Speed, Tailwind, Trick Room, Choice Scarf, paralysis.
+- [x] Expected-value turn resolution (Protect, Fake Out flinch, fainted Pokémon don't act, retargeting).
+- [x] Tera as an action modifier for both sides (`--tera`).
+- [x] Intimidate and weather/terrain abilities on switch-in, Ruin abilities, Booster Energy.
+- [x] Stat-changing moves and secondaries, status moves, drain/recoil, burn/poison/Leftovers/Grassy Terrain residuals.
+- [ ] Redirection (Follow Me, Rage Powder), Wide Guard, Taunt, Encore, Choice lock.
+- [ ] Item consumption (Focus Sash, Sitrus Berry, Booster Energy used up), weather moves.
+
+### M5: Search (basic in v0.1)
+- [x] Simultaneous-move payoff matrix: my joint actions × opponent joint actions.
+- [x] Solve with a mixed-strategy Nash equilibrium (regret matching) and report the maximin (safest) play too.
+- [x] Board evaluation: HP fraction, Pokémon remaining, speed control, Tera still available.
+- [ ] Depth-2 lookahead with action pruning (top-k joint actions per side).
+- [ ] Monte Carlo sampling over damage rolls, crits, accuracy and opponent spreads.
+- [ ] Team preview: choose the best 4 and the lead.
+
+### M6: Interfaces
+- [x] CLI: `vgc-engine --team my.txt --opp opp.txt --state state.json`.
+- [ ] Interactive mode that updates the board turn by turn.
+- [ ] Optional Pokémon Showdown sim integration (`@pkmn/sim`) for exact mechanics and self-play testing.
+- [ ] Small web UI.
+
+## Architecture
+
+```
+src/
+  parse/     Showdown paste and CSV parsers  -> TeamMember[]
+  infer/     opponent spread inference      -> weighted candidate spreads
+  calc/      @smogon/calc wrapper           -> damage ranges, KO chances
+  battle/    board state, actions, turn order, turn resolution
+  eval/      board evaluation
+  search/    payoff matrix, Nash / maximin solvers, recommendation
+  cli.ts     command-line entry point
+```
+
+## Non-goals
+- No copyrighted assets (sprites, music). Game data comes from the open-source `@pkmn/dex` and `@smogon/calc` packages.

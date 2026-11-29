@@ -1,0 +1,6 @@
+{
+  "turn": 1,
+  "field": {},
+  "me": { "active": ["Incineroar", "Flutter Mane"], "bench": ["Rillaboom", "Urshifu-Rapid-Strike"] },
+  "opp": { "active": ["Tornadus", "Chi-Yu"], "bench": ["Iron Hands", "Gholdengo"] }
+}

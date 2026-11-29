@@ -1,0 +1,105 @@
+# VGC Engine
+
+Finds the best plays in a Pokémon VGC (doubles) battle.
+
+You give it:
+- **your team** with full details (Showdown export or a spreadsheet saved as CSV: EVs, IVs, nature, item, ability, Tera type, moves), and
+- **the opponent's open team sheet** (species, ability, item, moves, Tera type, nature; no EVs),
+- plus the **current board** (who is on the field, HP %, status, boosts, Tailwind / Trick Room / weather / terrain).
+
+It then recommends what your two active Pokémon should do this turn.
+
+## How it works
+
+1. **Parsing** (`src/parse`): Showdown paste or CSV into team members, validated against game data from `@pkmn/dex` (typos are reported).
+2. **Opponent spread inference** (`src/infer`): the open sheet hides EVs, so each opponent Pokémon gets several weighted candidate spreads (max offense, bulky offense, balanced; Trick Room or support variants) guessed from its nature and moves.
+3. **Damage** (`src/calc`): every attack goes through Smogon's [`@smogon/calc`](https://github.com/smogon/damage-calc) in doubles mode (spread modifier, Ruin abilities, Booster Energy, screens, weather, terrain, Helping Hand).
+4. **Turn resolution** (`src/battle`): priority, Speed (Tailwind, Trick Room, Scarf, weather abilities, paralysis, Booster Energy), Protect, Fake Out, flinch, Intimidate and weather/terrain on switch-in, stat changes, status, drain/recoil, residual damage. Damage is applied in expectation (mean roll × hit chance) and each Pokémon carries a probability of still standing.
+5. **Search** (`src/search`): both players choose simultaneously, so the engine builds a payoff matrix of my joint actions × the opponent's joint actions, averaged across the opponent spread scenarios, and solves it for a Nash equilibrium (regret matching). It reports the equilibrium mix, the expected value of each play, and the safest (maximin) play.
+6. **Evaluation** (`src/eval`): HP and Pokémon remaining, boosts, status, Tailwind / Trick Room turns, Tera still available.
+
+See [ROADMAP.md](ROADMAP.md) for what is planned next (deeper search, redirection, usage-stat spreads, team preview).
+
+## Usage
+
+```bash
+npm install
+npm test
+
+# Quick: name the leads
+npm run cli -- --team examples/my-team.txt --opp examples/opp-sheet.txt \
+  --leads "Incineroar,Flutter Mane" --opp-leads "Tornadus,Chi-Yu" --switches --tera
+
+# Full board description
+npm run cli -- -t examples/my-team.txt -o examples/opp-sheet.txt -s examples/turn1.json --calcs
+```
+
+Example output:
+
+```
+Turn 1: Incineroar + Flutter Mane  vs  Tornadus + Chi-Yu
+Speed (opponent = inferred): Incineroar 82, Flutter Mane 307, Tornadus 179, Chi-Yu 152
+Opponent spread scenarios: max offense 45%, bulky offense 35%, balanced 20%
+Searched 48 x 30 joint actions. Position value: 0.26
+
+Recommended plays (mixed strategy, % = how often to pick it):
+   57%  ev +0.26  worst 0.24  | Incineroar: Fake Out → Chi-Yu  &  Flutter Mane: Dazzling Gleam
+   43%  ev +0.26  worst 0.16  | Incineroar: Fake Out → Chi-Yu  &  Flutter Mane: Moonblast → Tornadus
+```
+
+`ev` is the expected board value after the turn against the opponent's equilibrium play, `worst` is the value if the opponent picks the best answer to that exact play.
+
+### Board description (`--state`)
+
+```json
+{
+  "turn": 3,
+  "field": { "weather": "Sun", "terrain": "Grassy", "trickRoom": 0 },
+  "me": {
+    "active": ["Incineroar", "Flutter Mane"],
+    "bench": ["Rillaboom", "Urshifu-Rapid-Strike"],
+    "tailwind": 0,
+    "teraUsed": false,
+    "pokemon": {
+      "Incineroar": { "hp": 64, "notFresh": true },
+      "Flutter Mane": { "hp": 100, "boosts": { "spa": -1 }, "notFresh": true }
+    }
+  },
+  "opp": {
+    "active": ["Chi-Yu", "Iron Hands"],
+    "bench": ["Tornadus", "Gholdengo"],
+    "tailwind": 2,
+    "pokemon": { "Tornadus": { "fainted": true }, "Iron Hands": { "hp": 80, "status": "brn" } }
+  }
+}
+```
+
+- `hp` is a percentage. `notFresh: true` means it has been out for a turn already (Fake Out fails).
+- On turn 1 the leads' Intimidate / weather / terrain are applied automatically unless boosts are listed.
+
+### Spreadsheet (CSV) format
+
+One row per Pokémon. Headers are matched loosely (case and punctuation ignored):
+`Species, Nickname, Item, Ability, Nature, Tera Type, Level, HP EV … Spe EV, HP IV … Spe IV, Move 1 … Move 4`.
+A single `EVs` / `IVs` column in Showdown style (`252 HP / 252 Atk`) and a `Moves` column separated by `/` also work.
+See [`examples/my-team.csv`](examples/my-team.csv). Export from Excel / Google Sheets with "Download as CSV".
+
+## Library use
+
+```ts
+import { parseTeam, buildBoard, recommend } from 'vgc-engine';
+
+const built = buildBoard(parseTeam(myText), parseTeam(oppText), {
+  me: { active: ['Incineroar', 'Flutter Mane'] },
+  opp: { active: ['Tornadus', 'Chi-Yu'] },
+});
+const rec = recommend(built.state, { opponentSpreads: built.opponentSpreads, switches: true });
+```
+
+## Limitations (v0.1)
+
+- One-turn lookahead with a heuristic evaluation; no multi-turn planning yet.
+- Expected-value resolution: no sampling of crits, damage rolls or secondary effect chances beyond flinch.
+- Not modelled yet: redirection (Follow Me / Rage Powder), Wide Guard, Taunt, Encore, item consumption (Focus Sash, berries), Choice lock.
+
+Game data and damage formulas come from the open-source `@pkmn/dex` and `@smogon/calc` packages. No copyrighted assets are included.

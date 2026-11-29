@@ -1,0 +1,31 @@
+{
+  "name": "vgc-engine",
+  "version": "0.1.0",
+  "description": "Finds the best plays in a Pokémon VGC doubles battle from your team sheet and the opponent open team sheet",
+  "main": "dist/index.js",
+  "private": true,
+  "scripts": {
+    "build": "tsc",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "cli": "tsx src/cli.ts"
+  },
+  "license": "UNLICENSED",
+  "dependencies": {
+    "@pkmn/dex": "^0.11.0",
+    "@smogon/calc": "^0.12.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "bin": {
+    "vgc-engine": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

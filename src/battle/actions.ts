@@ -1,0 +1,80 @@
+import { moveInfo } from '../data.js';
+import { activePokemon, benchOf, type BattleState, type SideID, type SlotID } from './state.js';
+
+export interface SlotRef {
+  side: SideID;
+  slot: SlotID;
+}
+
+export type Action =
+  | { kind: 'move'; move: string; target?: SlotRef; tera?: boolean }
+  | { kind: 'switch'; to: number }
+  | { kind: 'pass' };
+
+export type JointAction = [Action, Action];
+
+export interface EnumerateOptions {
+  switches?: boolean;
+  /** Also offer every move with Terastallization (once per battle per side). */
+  tera?: boolean;
+  teraUsed?: boolean;
+}
+
+export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts: EnumerateOptions = {}): Action[] {
+  const me = activePokemon(state, side, slot);
+  if (!me) return [{ kind: 'pass' }];
+  const foe = (1 - side) as SideID;
+  const ally = activePokemon(state, side, (1 - slot) as SlotID);
+  const out: Action[] = [];
+  for (const name of me.set.moves) {
+    const info = moveInfo(name);
+    const base: Action[] = [];
+    if (info.target === 'single-foe') {
+      for (const s of [0, 1] as SlotID[]) {
+        if (activePokemon(state, foe, s)) base.push({ kind: 'move', move: info.name, target: { side: foe, slot: s } });
+      }
+    } else if (info.target === 'single-ally') {
+      if (ally) base.push({ kind: 'move', move: info.name, target: { side, slot: (1 - slot) as SlotID } });
+    } else {
+      base.push({ kind: 'move', move: info.name });
+    }
+    out.push(...base);
+    if (opts.tera && !opts.teraUsed && me.set.teraType && !me.terastallized && info.category !== 'Status') {
+      out.push(...base.map((a) => ({ ...a, tera: true }) as Action));
+    }
+  }
+  if (opts.switches) for (const to of benchOf(state, side)) out.push({ kind: 'switch', to });
+  if (out.length === 0) out.push({ kind: 'pass' });
+  return out;
+}
+
+export function jointActions(state: BattleState, side: SideID, opts: EnumerateOptions = {}): JointAction[] {
+  const a = slotActions(state, side, 0, opts);
+  const b = slotActions(state, side, 1, opts);
+  const out: JointAction[] = [];
+  for (const x of a)
+    for (const y of b) {
+      if (x.kind === 'switch' && y.kind === 'switch' && x.to === y.to) continue;
+      // Only one Pokémon can Terastallize.
+      if (x.kind === 'move' && y.kind === 'move' && x.tera && y.tera) continue;
+      out.push([x, y]);
+    }
+  return out;
+}
+
+export function describeAction(state: BattleState, side: SideID, slot: SlotID, a: Action): string {
+  const me = activePokemon(state, side, slot);
+  const who = me ? me.set.nickname ?? me.set.species : `slot ${slot + 1}`;
+  if (a.kind === 'pass') return `${who}: (nothing)`;
+  if (a.kind === 'switch') {
+    const p = state.sides[side].team[a.to];
+    return `${who}: switch to ${p.set.nickname ?? p.set.species}`;
+  }
+  let target = '';
+  if (a.target) {
+    const t = activePokemon(state, a.target.side, a.target.slot);
+    const name = t ? t.set.nickname ?? t.set.species : `slot ${a.target.slot + 1}`;
+    target = a.target.side === side ? ` → ally ${name}` : ` → ${name}`;
+  }
+  return `${who}: ${a.tera ? 'Tera + ' : ''}${a.move}${target}`;
+}

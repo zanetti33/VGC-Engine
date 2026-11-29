@@ -1,0 +1,4 @@
+Species,Item,Ability,Nature,Tera Type,HP EV,Atk EV,Def EV,SpA EV,SpD EV,Spe EV,Atk IV,Spe IV,Move 1,Move 2,Move 3,Move 4
+Incineroar,Sitrus Berry,Intimidate,Careful,Ghost,244,4,92,0,156,12,,,Fake Out,Flare Blitz,Knock Off,Parting Shot
+Flutter Mane,Booster Energy,Protosynthesis,Timid,Fairy,4,0,0,252,0,252,0,,Moonblast,Shadow Ball,Dazzling Gleam,Protect
+Amoonguss,Rocky Helmet,Regenerator,Relaxed,Water,252,0,156,0,100,0,0,0,Spore,Rage Powder,Pollen Puff,Protect

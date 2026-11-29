@@ -1,0 +1,132 @@
+#!/usr/bin/env node
+import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
+import { buildBoard, type BoardInput } from './battle/setup.js';
+import { activePokemon, type BattleState, type SideID, type SlotID } from './battle/state.js';
+import { effectiveSpeed } from './battle/turn.js';
+import { damage } from './calc/damage.js';
+import { moveInfo, validateTeam } from './data.js';
+import { parseTeam } from './parse/index.js';
+import { recommend, type ScoredPlay } from './search/recommend.js';
+
+const HELP = `vgc-engine: recommend the best play for the current VGC doubles turn
+
+Usage:
+  vgc-engine --team <my-team> --opp <open-team-sheet> [--state board.json | --leads A,B --opp-leads C,D]
+
+Options:
+  --team, -t        My team: Showdown export (.txt) or spreadsheet (.csv), with EVs/IVs
+  --opp, -o         Opponent open team sheet (Showdown format or CSV, no EVs needed)
+  --state, -s       Board description JSON (actives, bench, HP %, status, boosts, field)
+  --leads           My two Pokémon on the field, comma separated (if no --state)
+  --opp-leads       Opponent's two Pokémon on the field (if no --state)
+  --switches        Also consider switching
+  --tera            Also consider Terastallizing
+  --calcs           Print the damage calcs for every attack on the board
+  --top <n>         How many plays to show (default 5)
+  --json            Print machine-readable JSON
+  --help, -h        Show this help
+`;
+
+function name(state: BattleState, side: SideID, slot: SlotID) {
+  const p = activePokemon(state, side, slot);
+  return p ? p.set.nickname ?? p.set.species : '-';
+}
+
+function fmtPlay(p: ScoredPlay) {
+  const pct = (p.probability * 100).toFixed(0).padStart(3);
+  return `${pct}%  ev ${p.expected >= 0 ? '+' : ''}${p.expected.toFixed(2)}  worst ${p.worstCase.toFixed(2)}  | ${p.text.join('  &  ')}`;
+}
+
+function printCalcs(state: BattleState) {
+  for (const side of [0, 1] as SideID[]) {
+    for (const slot of [0, 1] as SlotID[]) {
+      const a = activePokemon(state, side, slot);
+      if (!a) continue;
+      for (const mv of a.set.moves) {
+        const info = moveInfo(mv);
+        if (info.category === 'Status') continue;
+        for (const ts of [0, 1] as SlotID[]) {
+          const d = activePokemon(state, (1 - side) as SideID, ts);
+          if (!d) continue;
+          const r = damage(state, side, a, d, mv, { multipleTargets: info.isSpread ? true : undefined });
+          const lo = ((r.min / d.stats.hp) * 100).toFixed(1);
+          const hi = ((r.max / d.stats.hp) * 100).toFixed(1);
+          console.log(`  ${a.set.species} ${mv} -> ${d.set.species}${d.spreadLabel ? ` [${d.spreadLabel}]` : ''}: ${lo}-${hi}%`);
+        }
+      }
+    }
+  }
+}
+
+function main() {
+  const { values } = parseArgs({
+    options: {
+      team: { type: 'string', short: 't' },
+      opp: { type: 'string', short: 'o' },
+      state: { type: 'string', short: 's' },
+      leads: { type: 'string' },
+      'opp-leads': { type: 'string' },
+      switches: { type: 'boolean', default: false },
+      tera: { type: 'boolean', default: false },
+      calcs: { type: 'boolean', default: false },
+      top: { type: 'string', default: '5' },
+      json: { type: 'boolean', default: false },
+      help: { type: 'boolean', short: 'h', default: false },
+    },
+  });
+  if (values.help || !values.team || !values.opp) {
+    console.log(HELP);
+    process.exit(values.help ? 0 : 1);
+  }
+  const myTeam = parseTeam(readFileSync(values.team, 'utf8'));
+  const oppTeam = parseTeam(readFileSync(values.opp, 'utf8'));
+  const problems = [...validateTeam(myTeam), ...validateTeam(oppTeam)];
+  if (problems.length) {
+    console.error('Team sheet problems:\n  ' + problems.join('\n  '));
+    process.exit(1);
+  }
+
+  let board: BoardInput;
+  if (values.state) board = JSON.parse(readFileSync(values.state, 'utf8'));
+  else {
+    const split = (s?: string) => (s ? s.split(',').map((x) => x.trim()) : undefined);
+    const me = split(values.leads) ?? myTeam.slice(0, 2).map((m) => m.species);
+    const opp = split(values['opp-leads']) ?? oppTeam.slice(0, 2).map((m) => m.species);
+    board = { me: { active: me as [string, string] }, opp: { active: opp as [string, string] } };
+  }
+  const built = buildBoard(myTeam, oppTeam, board);
+  const rec = recommend(built.state, {
+    switches: values.switches,
+    tera: values.tera,
+    myTeraUsed: built.myTeraUsed,
+    oppTeraUsed: built.oppTeraUsed,
+    opponentSpreads: built.opponentSpreads,
+    top: Number(values.top),
+  });
+
+  if (values.json) {
+    console.log(JSON.stringify(rec, null, 2));
+    return;
+  }
+  const s = built.state;
+  console.log(`Turn ${s.turn}: ${name(s, 0, 0)} + ${name(s, 0, 1)}  vs  ${name(s, 1, 0)} + ${name(s, 1, 1)}`);
+  const speeds = ([0, 1] as SideID[]).flatMap((side) =>
+    ([0, 1] as SlotID[]).map((slot) => activePokemon(s, side, slot)).filter((p) => !!p).map((p) => `${p!.set.species} ${effectiveSpeed(s, side, p!)}`),
+  );
+  console.log(`Speed (opponent = inferred): ${speeds.join(', ')}`);
+  console.log(`Opponent spread scenarios: ${rec.scenarios.map((x) => `${x.label} ${(x.weight * 100).toFixed(0)}%`).join(', ')}`);
+  console.log(`Searched ${rec.matrixSize[0]} x ${rec.matrixSize[1]} joint actions. Position value: ${rec.value.toFixed(2)}\n`);
+  console.log('Recommended plays (mixed strategy, % = how often to pick it):');
+  rec.plays.filter((p) => p.probability > 0.005 || rec.plays.indexOf(p) < 3).forEach((p) => console.log('  ' + fmtPlay(p)));
+  console.log('\nSafest play (best worst case):');
+  console.log('  ' + fmtPlay(rec.safest));
+  console.log('\nOpponent most likely plays:');
+  rec.opponent.filter((p) => p.probability > 0.005).forEach((p) => console.log('  ' + fmtPlay(p)));
+  if (values.calcs) {
+    console.log('\nDamage calcs:');
+    printCalcs(s);
+  }
+}
+
+main();
