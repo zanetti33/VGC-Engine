@@ -339,6 +339,7 @@ function switchOut(s: BattleState, side: SideID, slot: SlotID, to: number) {
     if (out.set.ability === 'Regenerator' && isUp(out)) out.hp = Math.min(out.stats.hp, out.hp + out.stats.hp / 3);
     if (out.set.ability === 'Natural Cure') out.status = undefined;
     if (out.status === 'tox') out.toxicCounter = 0;
+    // The sleep counter is kept: since Gen 6 it no longer resets on switching out.
   }
   sd.active[slot] = to;
   const incoming = sd.team[to];

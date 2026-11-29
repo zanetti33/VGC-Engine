@@ -437,6 +437,7 @@ export function exportBoard(s: BattleState): BoardInput {
         notFresh: !p.freshlyIn || undefined,
         protectedLastTurn: p.protectedLastTurn || undefined,
         taunt: p.taunt || undefined,
+        sleepTurns: p.status === 'slp' && p.sleepTurns ? p.sleepTurns : undefined,
         lockedMove: p.lockedMove,
         itemLost: (!p.set.item && !megaForme(p.set)) || undefined,
       };

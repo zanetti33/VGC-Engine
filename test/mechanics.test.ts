@@ -313,3 +313,19 @@ describe('status and field timers', () => {
     expect(jointActions(after, 0).some(([a]) => a.kind === 'move' && a.move === 'Fake Out')).toBe(false);
   });
 });
+
+describe('sleep counter', () => {
+  it('does not reset when the sleeping Pokémon switches out and back in (Gen 6+)', () => {
+    const s = board(['Flutter Mane', 'Incineroar'], ['Amoonguss', 'Chi-Yu'], {
+      me: { active: ['Flutter Mane', 'Incineroar'], bench: ['Rillaboom'] },
+    });
+    let st = turn(s, [pass, pass], [mv('Spore', 0, 0), pass]);
+    st = turn(st, [mv('Protect'), pass], [pass, pass]); // first attempt asleep
+    const fm = () => st.sides[0].team[0];
+    expect(fm().sleepTurns).toBe(1);
+    st = turn(st, [{ kind: 'switch', to: 2 }, pass], [pass, pass]);
+    st = turn(st, [{ kind: 'switch', to: 0 }, pass], [pass, pass]);
+    expect(fm().status).toBe('slp');
+    expect(fm().sleepTurns).toBe(1);
+  });
+});
