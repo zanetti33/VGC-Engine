@@ -3,6 +3,7 @@ import { computeStats, type BattleState, type SideID, cloneState } from '../batt
 import { resolveTurn } from '../battle/turn.js';
 import { evaluate } from '../eval/evaluate.js';
 import type { Spread } from '../types.js';
+import { lookaheadMatrix, type SearchStats } from './lookahead.js';
 import { maximin, solveZeroSum } from './nash.js';
 
 export interface RecommendOptions {
@@ -17,6 +18,12 @@ export interface RecommendOptions {
   opponentSpreads?: Spread[][];
   iterations?: number;
   top?: number;
+  /** Turns to look ahead (default 1 = this turn only). */
+  depth?: number;
+  /** Candidate joint actions per side kept at the root when depth > 1 (default 8). */
+  rootWidth?: number;
+  /** Candidate joint actions per side at deeper turns (default 5). */
+  width?: number;
 }
 
 export interface ScoredPlay {
@@ -37,6 +44,8 @@ export interface Recommendation {
   opponent: ScoredPlay[];
   matrixSize: [number, number];
   scenarios: { label: string; weight: number }[];
+  depth: number;
+  stats: SearchStats;
 }
 
 /** Build one board per opponent spread archetype, so the payoff hedges across hidden EVs. */
@@ -89,19 +98,62 @@ export function recommend(state: BattleState, opts: RecommendOptions = {}): Reco
         M[i][j] += sc.weight * evaluate(resolveTurn(sc.state, [mine[i], theirs[j]]));
       }
   }
-  const sol = solveZeroSum(M, opts.iterations ?? 3000);
-  const scored: ScoredPlay[] = mine.map((a, i) => ({
+  const stats: SearchStats = { nodes: 1, resolutions: mine.length * theirs.length * scenarios.length };
+  let sol = solveZeroSum(M, opts.iterations ?? 3000);
+  let rows = mine;
+  let cols = theirs;
+  let matrix = M;
+  const depth = Math.max(1, opts.depth ?? 1);
+
+  if (depth > 1) {
+    // Keep the most promising root actions from the one-turn game, then look further ahead.
+    const k = opts.rootWidth ?? 8;
+    const rowIdx = pickCandidates(
+      k,
+      M.map((r, i) => ({ p: sol.row[i], ev: r.reduce((a, v, j) => a + v * sol.col[j], 0), worst: Math.min(...r) })),
+    );
+    const colIdx = pickCandidates(
+      k,
+      theirs.map((_, j) => ({
+        p: sol.col[j],
+        ev: -M.reduce((a, r, i) => a + r[j] * sol.row[i], 0),
+        worst: -Math.max(...M.map((r) => r[j])),
+      })),
+    );
+    rows = rowIdx.map((i) => mine[i]);
+    cols = colIdx.map((j) => theirs[j]);
+    const look = {
+      depth,
+      width: opts.width ?? 5,
+      iterations: 400,
+      switches: opts.switches,
+      tera: opts.tera,
+      mega: opts.mega ?? true,
+      myTeraUsed: opts.myTeraUsed,
+      oppTeraUsed: opts.oppTeraUsed,
+      myMegaUsed: opts.myMegaUsed,
+      oppMegaUsed: opts.oppMegaUsed,
+    };
+    matrix = rows.map(() => new Array(cols.length).fill(0));
+    for (const sc of scenarios) {
+      const part = lookaheadMatrix(sc.state, rows, cols, look, stats);
+      part.forEach((r, i) => r.forEach((v, j) => (matrix[i][j] += sc.weight * v)));
+    }
+    sol = solveZeroSum(matrix, opts.iterations ?? 3000);
+  }
+
+  const scored: ScoredPlay[] = rows.map((a, i) => ({
     action: a,
     text: describeJoint(state, 0, a),
-    expected: M[i].reduce((acc, v, j) => acc + v * sol.col[j], 0),
-    worstCase: Math.min(...M[i]),
+    expected: matrix[i].reduce((acc, v, j) => acc + v * sol.col[j], 0),
+    worstCase: Math.min(...matrix[i]),
     probability: sol.row[i],
   }));
-  const opp: ScoredPlay[] = theirs.map((a, j) => ({
+  const opp: ScoredPlay[] = cols.map((a, j) => ({
     action: a,
     text: describeJoint(state, 1, a),
-    expected: M.reduce((acc, r, i) => acc + r[j] * sol.row[i], 0),
-    worstCase: Math.max(...M.map((r) => r[j])),
+    expected: matrix.reduce((acc, r, i) => acc + r[j] * sol.row[i], 0),
+    worstCase: Math.max(...matrix.map((r) => r[j])),
     probability: sol.col[j],
   }));
   const top = opts.top ?? 5;
@@ -109,9 +161,25 @@ export function recommend(state: BattleState, opts: RecommendOptions = {}): Reco
   return {
     value: sol.value,
     plays: [...scored].sort(byPreference).slice(0, top),
-    safest: scored[maximin(M).index],
+    safest: scored[maximin(matrix).index],
     opponent: [...opp].sort(byPreference).slice(0, top),
     matrixSize: [mine.length, theirs.length],
     scenarios: scenarios.map((s) => ({ label: s.label, weight: s.weight })),
+    depth,
+    stats,
   };
+}
+
+/** Union of the best candidates by equilibrium probability, expected value and worst case. */
+function pickCandidates(k: number, scores: { p: number; ev: number; worst: number }[]): number[] {
+  const idx = scores.map((_, i) => i);
+  const lists = [
+    [...idx].sort((a, b) => scores[b].p - scores[a].p || scores[b].ev - scores[a].ev),
+    [...idx].sort((a, b) => scores[b].ev - scores[a].ev),
+    [...idx].sort((a, b) => scores[b].worst - scores[a].worst),
+  ];
+  const out: number[] = [];
+  for (let r = 0; out.length < Math.min(k, idx.length); r++)
+    for (const l of lists) if (r < l.length && !out.includes(l[r]) && out.length < k) out.push(l[r]);
+  return out;
 }

@@ -26,6 +26,9 @@ Options:
   --no-mega         Do not consider Mega Evolution (on by default when a Mega Stone is held)
   --stats <system>  auto | ev | sp. "sp" = Pokémon Champions Stat Points (32 per stat, 66 total).
                     auto (default) detects Stat Points from my team sheet.
+  --depth <n>       Turns to look ahead (default 1; 2-3 is practical)
+  --width <n>       Candidate plays per side at deeper turns (default 5)
+  --root-width <n>  Candidate plays per side kept at this turn when depth > 1 (default 8)
   --calcs           Print the damage calcs for every attack on the board
   --top <n>         How many plays to show (default 5)
   --json            Print machine-readable JSON
@@ -78,6 +81,9 @@ function main() {
       stats: { type: 'string', default: 'auto' },
       calcs: { type: 'boolean', default: false },
       top: { type: 'string', default: '5' },
+      depth: { type: 'string', default: '1' },
+      width: { type: 'string', default: '5' },
+      'root-width': { type: 'string', default: '8' },
       json: { type: 'boolean', default: false },
       help: { type: 'boolean', short: 'h', default: false },
     },
@@ -120,6 +126,9 @@ function main() {
     oppMegaUsed: built.oppMegaUsed,
     opponentSpreads: built.opponentSpreads,
     top: Number(values.top),
+    depth: Number(values.depth),
+    width: Number(values.width),
+    rootWidth: Number(values['root-width']),
   });
 
   if (values.json) {
@@ -134,7 +143,9 @@ function main() {
   );
   console.log(`Speed (opponent = inferred): ${speeds.join(', ')}`);
   console.log(`Opponent spread scenarios: ${rec.scenarios.map((x) => `${x.label} ${(x.weight * 100).toFixed(0)}%`).join(', ')}`);
-  console.log(`Searched ${rec.matrixSize[0]} x ${rec.matrixSize[1]} joint actions. Position value: ${rec.value.toFixed(2)}\n`);
+  console.log(`Searched ${rec.matrixSize[0]} x ${rec.matrixSize[1]} joint actions. Position value: ${rec.value.toFixed(2)}`);
+  if (rec.depth > 1) console.log(`Look-ahead: ${rec.depth} turns, ${rec.stats.nodes} nodes, ${rec.stats.resolutions} simulated turns`);
+  console.log('');
   console.log('Recommended plays (mixed strategy, % = how often to pick it):');
   rec.plays.filter((p) => p.probability > 0.005 || rec.plays.indexOf(p) < 3).forEach((p) => console.log('  ' + fmtPlay(p)));
   console.log('\nSafest play (best worst case):');

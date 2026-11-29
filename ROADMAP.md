@@ -31,17 +31,21 @@ It knows everything about my team and only the open team sheet (species, ability
 - [x] Expected-value turn resolution (Protect, Fake Out flinch, fainted Pokémon don't act, retargeting).
 - [x] Tera as an action modifier for both sides (`--tera`).
 - [x] Mega Evolution as an action modifier (forme, ability and Speed change the same turn, once per side).
-- [ ] Two-turn moves (Electro Shot outside rain, Solar Beam outside sun).
+- [x] Two-turn moves (Electro Shot outside rain, Solar Beam outside sun, Meteor Beam, Power Herb).
 - [x] Intimidate and weather/terrain abilities on switch-in, Ruin abilities, Booster Energy.
 - [x] Stat-changing moves and secondaries, status moves, drain/recoil, burn/poison/Leftovers/Grassy Terrain residuals.
-- [ ] Redirection (Follow Me, Rage Powder), Wide Guard, Taunt, Encore, Choice lock.
-- [ ] Item consumption (Focus Sash, Sitrus Berry, Booster Energy used up), weather moves.
+- [x] Redirection (Follow Me, Rage Powder), Wide Guard, Quick Guard, Taunt, Choice lock, Assault Vest.
+- [x] Item consumption (Focus Sash, Sitrus Berry, Power Herb, Knock Off), weather and terrain moves with durations.
+- [x] Gen 8+ dynamic Speed order, Sucker Punch, Prankster vs Dark, Psychic Terrain, pivot moves, Regenerator.
+- [ ] Encore, Ally Switch, Pollen Puff on an ally, resist berries used up.
 
 ### M5: Search (basic in v0.1)
 - [x] Simultaneous-move payoff matrix: my joint actions × opponent joint actions.
 - [x] Solve with a mixed-strategy Nash equilibrium (regret matching) and report the maximin (safest) play too.
 - [x] Board evaluation: HP fraction, Pokémon remaining, speed control, Tera still available.
-- [ ] Depth-2 lookahead with action pruning (top-k joint actions per side).
+- [x] Multi-turn look-ahead (`--depth`) with action pruning (top-k joint actions per side).
+- [ ] Search the replacement after a knockout instead of picking the healthiest bench Pokémon.
+- [ ] Time-budgeted iterative deepening, and caching repeated positions.
 - [ ] Monte Carlo sampling over damage rolls, crits, accuracy and opponent spreads.
 - [ ] Team preview: choose the best 4 and the lead.
 

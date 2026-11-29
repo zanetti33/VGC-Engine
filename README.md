@@ -30,9 +30,10 @@ npm run cli -- -t examples/champions-team.txt -o examples/champions-opp-sheet.tx
 1. **Parsing** (`src/parse`): Showdown paste or CSV into team members, validated against game data from `@pkmn/dex` (typos are reported).
 2. **Opponent spread inference** (`src/infer`): the open sheet hides EVs, so each opponent Pokémon gets several weighted candidate spreads (max offense, bulky offense, balanced; Trick Room or support variants) guessed from its nature and moves.
 3. **Damage** (`src/calc`): every attack goes through Smogon's [`@smogon/calc`](https://github.com/smogon/damage-calc) in doubles mode (spread modifier, Ruin abilities, Booster Energy, screens, weather, terrain, Helping Hand).
-4. **Turn resolution** (`src/battle`): priority, Speed (Tailwind, Trick Room, Scarf, weather abilities, paralysis, Booster Energy), Protect, Fake Out, flinch, Intimidate and weather/terrain on switch-in, stat changes, status, drain/recoil, residual damage. Damage is applied in expectation (mean roll × hit chance) and each Pokémon carries a probability of still standing.
+4. **Turn resolution** (`src/battle`): priority (Prankster, Grassy Glide, Gale Wings, Triage), Speed recalculated after every action as in Gen 8+ (Tailwind, Trick Room, Scarf, weather abilities, paralysis, Booster Energy), Protect variants, Wide Guard / Quick Guard, Follow Me / Rage Powder, Fake Out, flinch, Sucker Punch, Taunt, Prankster vs Dark, Good as Gold, terrain effects, Intimidate and weather/terrain on switch-in (5 turns, 8 with rocks), weather-dependent accuracy, two-turn moves, pivot moves with a chosen switch-in, Choice lock, Assault Vest, Focus Sash / Sturdy, Sitrus Berry, Life Orb, Rocky Helmet, Knock Off, Regenerator, stat changes with Defiant / Competitive, status (sleep lasts 1-3 turns), residual damage. Damage is applied in expectation (mean roll × hit chance) and each Pokémon carries a probability of still standing. Speed ties go to the opponent, so recommendations stay on the safe side.
 5. **Search** (`src/search`): both players choose simultaneously, so the engine builds a payoff matrix of my joint actions × the opponent's joint actions, averaged across the opponent spread scenarios, and solves it for a Nash equilibrium (regret matching). It reports the equilibrium mix, the expected value of each play, and the safest (maximin) play.
-6. **Evaluation** (`src/eval`): HP and Pokémon remaining, boosts, status, Tailwind / Trick Room turns, Tera still available.
+6. **Look-ahead** (`src/search/lookahead.ts`, `--depth N`): each future turn is another matrix game, solved the same way, and its equilibrium value becomes the payoff of the turn before. To keep the tree small, the root keeps the best `--root-width` plays per side from the one-turn game, and deeper turns keep `--width` candidates per side, picked by how they score against the opponent's greedy play and a passive opponent. Depth 2 takes about 2 seconds, depth 3 about 20 seconds on the example board.
+7. **Evaluation** (`src/eval`): HP and Pokémon remaining, boosts, status, Tailwind / Trick Room turns, Tera still available.
 
 See [ROADMAP.md](ROADMAP.md) for what is planned next (deeper search, redirection, usage-stat spreads, team preview).
 
@@ -48,6 +49,9 @@ npm run cli -- --team examples/my-team.txt --opp examples/opp-sheet.txt \
 
 # Full board description
 npm run cli -- -t examples/my-team.txt -o examples/opp-sheet.txt -s examples/turn1.json --calcs
+
+# Look two turns ahead
+npm run cli -- -t examples/my-team.txt -o examples/opp-sheet.txt -s examples/turn1.json --depth 2
 ```
 
 Example output:
@@ -114,8 +118,9 @@ const rec = recommend(built.state, { opponentSpreads: built.opponentSpreads, swi
 
 ## Limitations (v0.1)
 
-- One-turn lookahead with a heuristic evaluation; no multi-turn planning yet.
-- Expected-value resolution: no sampling of crits, damage rolls or secondary effect chances beyond flinch.
-- Not modelled yet: redirection (Follow Me / Rage Powder), Wide Guard, Taunt, Encore, item consumption (Focus Sash, berries), Choice lock.
+- Look-ahead is pruned: plays outside the kept candidates are not explored deeper.
+- Expected-value resolution: no sampling of crits, damage rolls or secondary effect chances beyond flinch. Status effects apply when they are more likely than not.
+- After a knockout, the replacement is the healthiest bench Pokémon rather than a searched choice.
+- Not modelled yet: Encore, Ally Switch, Pollen Puff on an ally, resist berries being used up, most item-triggered abilities.
 
 Game data and damage formulas come from the open-source `@pkmn/dex` and `@smogon/calc` packages. No copyrighted assets are included.
