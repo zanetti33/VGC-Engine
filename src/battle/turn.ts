@@ -85,6 +85,8 @@ export function accuracy(state: BattleState, attacker: BattlePokemon, target: Ba
   if (data.accuracy === true) return 1;
   if (attacker.set.ability === 'No Guard' || target.set.ability === 'No Guard') return 1;
   const w = state.field.weather;
+  const rainSure = ['bleakwindstorm', 'wildboltstorm', 'sandsearstorm'].includes(data.id);
+  if (rainSure && (w === 'Rain' || w === 'Heavy Rain')) return 1;
   if (data.id === 'hurricane' || data.id === 'thunder') {
     if (w === 'Rain' || w === 'Heavy Rain') return 1;
     if (w === 'Sun' || w === 'Harsh Sunshine') return 0.5;
@@ -212,7 +214,14 @@ class TurnContext {
   wideGuard: [number, number] = [0, 0];
   quickGuard: [number, number] = [0, 0];
   redirect: [Redirect | undefined, Redirect | undefined] = [undefined, undefined];
+  constructor(public log?: string[]) {}
+  say(msg: string) {
+    this.log?.push(msg);
+  }
 }
+
+const nameOf = (p: BattlePokemon) => p.set.nickname ?? p.set.species;
+const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 function needsCharge(s: BattleState, p: BattlePokemon, data: MoveData): boolean {
   if (!data.flags.charge) return false;
@@ -235,11 +244,13 @@ export interface ResolveOptions {
    * 'none': leave them empty so a search can choose the replacements (see replace.ts).
    */
   replace?: 'auto' | 'none';
+  /** Collect a human-readable account of the turn (for explaining a recommendation). */
+  log?: string[];
 }
 
 export function resolveTurn(input: BattleState, actions: [JointAction, JointAction], opts: ResolveOptions = {}): BattleState {
   const s = cloneState(input);
-  const ctx = new TurnContext();
+  const ctx = new TurnContext(opts.log);
   const startedActive = new Set<string>();
   for (const side of [0, 1] as SideID[])
     for (const slot of [0, 1] as SlotID[]) {
@@ -350,8 +361,16 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
   const data = dex.moves.get(m.action.move);
   const info = moveInfo(m.action.move);
   ctx.moved.add(p.id);
-  const act = p.alive * (1 - (ctx.flinch.get(p.id) ?? 0)) * statusActChance(p, data);
-  if (act <= 0) return;
+  const flinched = ctx.flinch.get(p.id) ?? 0;
+  const act = p.alive * (1 - flinched) * statusActChance(p, data);
+  const notes = [p.alive < 0.995 ? `${pct(p.alive)} to still be standing` : '', flinched > 0.005 ? `${pct(flinched)} flinched` : '']
+    .filter(Boolean)
+    .join(', ');
+  ctx.say(`${nameOf(p)} uses ${info.name}${notes ? ` (${notes})` : ''}`);
+  if (act <= 0) {
+    ctx.say(`  ...but cannot act`);
+    return;
+  }
   if (p.taunt > 0 && info.category === 'Status') return;
   if (p.set.item === 'Assault Vest' && info.category === 'Status') return;
   const foe = (1 - m.side) as SideID;
@@ -365,6 +384,7 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
     p.charging = undefined;
   } else if (needsCharge(s, p, data)) {
     p.charging = { move: info.name, target: m.action.target };
+    ctx.say(`  charges up, attacks next turn`);
     if (data.id === 'electroshot' || data.id === 'meteorbeam') applyBoosts(p, { spa: 1 });
     return;
   } else if (data.flags.charge) {
@@ -397,13 +417,19 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
     if (ally) ctx.helped.set(ally.id, act);
     return;
   }
-  if ((data.id === 'fakeout' || data.id === 'firstimpression') && !p.freshlyIn) return; // only works on the first turn out
+  if ((data.id === 'fakeout' || data.id === 'firstimpression') && !p.freshlyIn) {
+    ctx.say('  ...but it fails (only works on the first turn out)');
+    return;
+  }
   if (data.id === 'suckerpunch' || data.id === 'thunderclap') {
     // Fails unless the target is about to use an attacking move.
     const t = m.action.target ? activePokemon(s, m.action.target.side, m.action.target.slot) : undefined;
     const chosen = t ? ctx.chosen.get(t.id) : undefined;
     const attacking = chosen?.kind === 'move' && moveInfo(chosen.move).category !== 'Status';
-    if (!t || ctx.moved.has(t.id) || !attacking) return;
+    if (!t || ctx.moved.has(t.id) || !attacking) {
+      ctx.say('  ...but it fails (the target is not attacking first)');
+      return;
+    }
   }
 
   // Field and side effects of status moves.
@@ -449,14 +475,20 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
     // Psychic Terrain stops priority moves into grounded foes.
     if (!ally && priority > 0 && s.field.terrain === 'Psychic' && isGrounded(t, s)) continue;
     const hit = act * w * accuracy(s, p, t, data) * (1 - blocked);
-    if (hit <= 0) continue;
+    if (hit <= 0) {
+      if (blocked > 0) ctx.say(`  → ${nameOf(t)} is protected`);
+      continue;
+    }
 
     if (info.category === 'Status') {
       if (!ally && pranksterBoosted && typesOf(t).includes('Dark')) continue;
       if (!ally && (t.set.ability === 'Good as Gold' || t.set.ability === 'Magic Bounce')) continue;
       if (data.flags.powder && powderImmune(t)) continue;
       if (hit < 0.5) continue;
-      if (data.status && !ally && !statusImmune(s, t, data.status as Status, data.id)) inflict(t, data.status as Status);
+      if (data.status && !ally && !statusImmune(s, t, data.status as Status, data.id)) {
+        inflict(t, data.status as Status);
+        ctx.say(`  → ${nameOf(t)} gets ${data.status}`);
+      }
       const boosts = data.boosts ?? EXTRA_TARGET_BOOSTS[data.id];
       if (boosts && data.target !== 'self') applyBoosts(t, boosts, !ally);
       if (data.volatileStatus === 'taunt' && !['Oblivious', 'Aroma Veil'].includes(t.set.ability ?? '')) {
@@ -471,7 +503,10 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
       helpingHand: (ctx.helped.get(p.id) ?? 0) >= 0.5,
       multipleTargets: info.isSpread ? targets.length > 1 : undefined,
     });
-    if (dmg.max <= 0) continue;
+    if (dmg.max <= 0) {
+      ctx.say(`  → ${nameOf(t)}: no effect`);
+      continue;
+    }
     anyHit = Math.max(anyHit, hit);
 
     // Focus Sash and Sturdy keep a full-HP Pokémon at 1 HP against a single hit.
@@ -481,6 +516,12 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
     const mean = rolls.reduce((a, b) => a + b, 0) / rolls.length;
     const pKo = koChance(rolls, t.hp);
     if (sash && hit >= 0.5 && dmg.max >= t.hp && t.set.item === 'Focus Sash') loseItem(t);
+    const lo = Math.min(...rolls) / t.stats.hp;
+    const hi = Math.max(...rolls) / t.stats.hp;
+    const extras = [hit < 0.995 ? `${pct(hit)} to land` : '', pKo > 0 ? `${pct(pKo)} KO` : '', sash && dmg.max >= t.hp ? 'Sash/Sturdy holds' : '']
+      .filter(Boolean)
+      .join(', ');
+    ctx.say(`  → ${nameOf(t)}: ${(lo * 100).toFixed(1)}-${(hi * 100).toFixed(1)}%${extras ? ` (${extras})` : ''}`);
     t.alive *= 1 - hit * pKo;
     t.hp = Math.max(0, t.hp - hit * mean);
     if (t.hp <= 0) t.alive = 0;

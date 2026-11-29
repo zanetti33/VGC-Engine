@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { buildBoard, type BoardInput } from './battle/setup.js';
 import { activePokemon, type BattleState, type SideID, type SlotID } from './battle/state.js';
-import { effectiveSpeed } from './battle/turn.js';
+import { effectiveSpeed, resolveTurn } from './battle/turn.js';
 import { damage } from './calc/damage.js';
 import { moveInfo, validateTeam } from './data.js';
 import { applyStatSystem, type StatSystem } from './format.js';
@@ -65,6 +65,27 @@ function printCalcs(state: BattleState) {
       }
     }
   }
+}
+
+/** Walk through the top play against the opponent's most likely answer. */
+function printExpectation(s: BattleState, mine?: ScoredPlay, theirs?: ScoredPlay) {
+  if (!mine || !theirs) return;
+  const log: string[] = [];
+  const after = resolveTurn(s, [mine.action, theirs.action], { log, replace: 'none' });
+  console.log(`\nWhat to expect if they go for: ${theirs.text.join('  &  ')}`);
+  for (const line of log) console.log('  ' + line);
+  const rows: string[] = [];
+  for (const side of [0, 1] as SideID[])
+    for (const slot of [0, 1] as SlotID[]) {
+      const idx = s.sides[side].active[slot];
+      if (idx === null) continue;
+      const before = s.sides[side].team[idx];
+      const now = after.sides[side].team[idx];
+      const hp = (p: typeof now) => Math.round((100 * p.hp) / p.stats.hp);
+      const ko = now.alive < 0.995 ? `, ${Math.round((1 - now.alive) * 100)}% fainted` : '';
+      rows.push(`${side === 0 ? 'you' : 'opp'} ${before.set.nickname ?? before.set.species} ${hp(before)}% → ${hp(now)}%${ko}`);
+    }
+  console.log('  End of turn: ' + rows.join(' | '));
 }
 
 function main() {
@@ -171,6 +192,7 @@ function main() {
   console.log('  ' + fmtPlay(rec.safest));
   console.log('\nOpponent most likely plays:');
   rec.opponent.filter((p) => p.probability > 0.005).forEach((p) => console.log('  ' + fmtPlay(p)));
+  printExpectation(s, rec.plays[0], rec.opponent[0]);
   if (values.calcs) {
     console.log('\nDamage calcs:');
     printCalcs(s);

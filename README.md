@@ -67,6 +67,8 @@ Recommended plays (mixed strategy, % = how often to pick it):
    43%  ev +0.26  worst 0.16  | Incineroar: Fake Out → Chi-Yu  &  Flutter Mane: Moonblast → Tornadus
 ```
 
+After the list, the engine walks through the top play against the opponent's most likely answer: who moves when, damage ranges, hit and KO chances, and HP at the end of the turn.
+
 `ev` is the expected board value after the turn against the opponent's equilibrium play, `worst` is the value if the opponent picks the best answer to that exact play.
 
 ### Replacements after a knockout
