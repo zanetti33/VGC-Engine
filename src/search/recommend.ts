@@ -1,9 +1,10 @@
 import { describeAction, jointActions, type EnumerateOptions, type JointAction } from '../battle/actions.js';
 import { computeStats, type BattleState, type SideID, cloneState } from '../battle/state.js';
 import { resolveTurn } from '../battle/turn.js';
-import { evaluate } from '../eval/evaluate.js';
 import type { Spread } from '../types.js';
-import { lookaheadMatrix, type SearchStats } from './lookahead.js';
+import { applyReplacements, replacementChoices } from '../battle/replace.js';
+import { effectiveSpeed } from '../battle/turn.js';
+import { lookaheadMatrix, nodeValue, settle, type SearchStats } from './lookahead.js';
 import { maximin, solveZeroSum } from './nash.js';
 
 export interface RecommendOptions {
@@ -91,14 +92,14 @@ export function recommend(state: BattleState, opts: RecommendOptions = {}): Reco
   const mine = jointActions(state, 0, { ...common, teraUsed: opts.myTeraUsed, megaUsed: opts.myMegaUsed });
   const theirs = jointActions(state, 1, { ...common, teraUsed: opts.oppTeraUsed, megaUsed: opts.oppMegaUsed });
   const scenarios = spreadScenarios(state, opts.opponentSpreads);
+  const stats: SearchStats = { nodes: 1, resolutions: mine.length * theirs.length * scenarios.length };
   const M: number[][] = mine.map(() => new Array(theirs.length).fill(0));
   for (const sc of scenarios) {
     for (let i = 0; i < mine.length; i++)
       for (let j = 0; j < theirs.length; j++) {
-        M[i][j] += sc.weight * evaluate(resolveTurn(sc.state, [mine[i], theirs[j]]));
+        M[i][j] += sc.weight * settle(resolveTurn(sc.state, [mine[i], theirs[j]], { replace: 'none' }), 0, { depth: 1 }, stats);
       }
   }
-  const stats: SearchStats = { nodes: 1, resolutions: mine.length * theirs.length * scenarios.length };
   let sol = solveZeroSum(M, opts.iterations ?? 3000);
   let rows = mine;
   let cols = theirs;
@@ -182,4 +183,79 @@ function pickCandidates(k: number, scores: { p: number; ev: number; worst: numbe
   for (let r = 0; out.length < Math.min(k, idx.length); r++)
     for (const l of lists) if (r < l.length && !out.includes(l[r]) && out.length < k) out.push(l[r]);
   return out;
+}
+
+export interface ReplacementPlay {
+  choice: number[];
+  text: string;
+  expected: number;
+  worstCase: number;
+  probability: number;
+}
+
+export interface ReplacementRecommendation {
+  value: number;
+  mine: ReplacementPlay[];
+  opponent: ReplacementPlay[];
+  stats: SearchStats;
+}
+
+/**
+ * Who to send in when a slot is empty at the start of a turn (after a knockout). Each pair of
+ * replacement choices is scored by searching the following turn(s).
+ */
+export function recommendReplacement(state: BattleState, opts: RecommendOptions = {}): ReplacementRecommendation {
+  const mine = replacementChoices(state, 0);
+  const theirs = replacementChoices(state, 1);
+  const scenarios = spreadScenarios(state, opts.opponentSpreads);
+  const stats: SearchStats = { nodes: 0, resolutions: 0 };
+  const look = {
+    depth: Math.max(1, opts.depth ?? 1),
+    width: opts.width ?? 5,
+    iterations: 400,
+    switches: opts.switches,
+    tera: opts.tera,
+    mega: opts.mega ?? true,
+    myTeraUsed: opts.myTeraUsed,
+    oppTeraUsed: opts.oppTeraUsed,
+    myMegaUsed: opts.myMegaUsed,
+    oppMegaUsed: opts.oppMegaUsed,
+  };
+  const M: number[][] = mine.map(() => new Array(theirs.length).fill(0));
+  for (const sc of scenarios) {
+    const speed = (side: SideID, idx: number) => effectiveSpeed(sc.state, side, sc.state.sides[side].team[idx]);
+    mine.forEach((a, i) =>
+      theirs.forEach((b, j) => {
+        const next = cloneState(sc.state);
+        applyReplacements(next, [a, b], speed);
+        M[i][j] += sc.weight * nodeValue(next, look.depth, look, stats);
+      }),
+    );
+  }
+  const sol = solveZeroSum(M, opts.iterations ?? 3000);
+  const name = (side: SideID, c: number[]) =>
+    c.length === 0 ? '(no choice)' : c.map((i) => state.sides[side].team[i].set.nickname ?? state.sides[side].team[i].set.species).join(' + ');
+  const byP = (x: ReplacementPlay, y: ReplacementPlay) => y.probability - x.probability || y.expected - x.expected;
+  return {
+    value: sol.value,
+    mine: mine
+      .map((c, i) => ({
+        choice: c,
+        text: name(0, c),
+        expected: M[i].reduce((acc, v, j) => acc + v * sol.col[j], 0),
+        worstCase: Math.min(...M[i]),
+        probability: sol.row[i],
+      }))
+      .sort(byP),
+    opponent: theirs
+      .map((c, j) => ({
+        choice: c,
+        text: name(1, c),
+        expected: M.reduce((acc, r, i) => acc + r[j] * sol.row[i], 0),
+        worstCase: Math.max(...M.map((r) => r[j])),
+        probability: sol.col[j],
+      }))
+      .sort(byP),
+    stats,
+  };
 }

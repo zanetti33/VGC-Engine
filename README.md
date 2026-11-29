@@ -69,6 +69,14 @@ Recommended plays (mixed strategy, % = how often to pick it):
 
 `ev` is the expected board value after the turn against the opponent's equilibrium play, `worst` is the value if the opponent picks the best answer to that exact play.
 
+### Replacements after a knockout
+
+If a slot is empty when you run the engine (a Pokémon in `active` is marked `fainted`, or only one is listed while the bench has Pokémon left), it answers the replacement question instead: who to send in, scored by searching the next turn(s). Inside the look-ahead, replacements after every simulated knockout are chosen the same way, as a small simultaneous game for both players.
+
+```bash
+npm run cli -- -t examples/my-team.txt -o examples/opp-sheet.txt -s examples/replacement.json --depth 2
+```
+
 ### Board description (`--state`)
 
 ```json
@@ -120,7 +128,6 @@ const rec = recommend(built.state, { opponentSpreads: built.opponentSpreads, swi
 
 - Look-ahead is pruned: plays outside the kept candidates are not explored deeper.
 - Expected-value resolution: no sampling of crits, damage rolls or secondary effect chances beyond flinch. Status effects apply when they are more likely than not.
-- After a knockout, the replacement is the healthiest bench Pokémon rather than a searched choice.
 - Not modelled yet: Encore, Ally Switch, Pollen Puff on an ally, resist berries being used up, most item-triggered abilities.
 
 Game data and damage formulas come from the open-source `@pkmn/dex` and `@smogon/calc` packages. No copyrighted assets are included.

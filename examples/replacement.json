@@ -1,0 +1,13 @@
+{
+  "turn": 3,
+  "me": {
+    "active": ["Incineroar", "Flutter Mane"],
+    "bench": ["Rillaboom", "Urshifu-Rapid-Strike"],
+    "pokemon": { "Flutter Mane": { "fainted": true }, "Incineroar": { "hp": 60, "notFresh": true } }
+  },
+  "opp": {
+    "active": ["Chi-Yu", "Iron Hands"],
+    "bench": ["Tornadus", "Gholdengo"],
+    "pokemon": { "Chi-Yu": { "hp": 45, "notFresh": true }, "Iron Hands": { "hp": 90, "notFresh": true } }
+  }
+}

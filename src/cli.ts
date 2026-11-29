@@ -8,7 +8,8 @@ import { damage } from './calc/damage.js';
 import { moveInfo, validateTeam } from './data.js';
 import { applyStatSystem, type StatSystem } from './format.js';
 import { parseTeamRaw } from './parse/index.js';
-import { recommend, type ScoredPlay } from './search/recommend.js';
+import { needsReplacement } from './battle/replace.js';
+import { recommend, recommendReplacement, type ScoredPlay } from './search/recommend.js';
 
 const HELP = `vgc-engine: recommend the best play for the current VGC doubles turn
 
@@ -116,7 +117,7 @@ function main() {
     board = { me: { active: me as [string, string] }, opp: { active: opp as [string, string] } };
   }
   const built = buildBoard(myTeam, oppTeam, board, { statSystem: system });
-  const rec = recommend(built.state, {
+  const searchOpts = {
     switches: values.switches,
     tera: values.tera,
     myTeraUsed: built.myTeraUsed,
@@ -125,11 +126,29 @@ function main() {
     myMegaUsed: built.myMegaUsed,
     oppMegaUsed: built.oppMegaUsed,
     opponentSpreads: built.opponentSpreads,
-    top: Number(values.top),
     depth: Number(values.depth),
     width: Number(values.width),
-    rootWidth: Number(values['root-width']),
-  });
+  };
+
+  // A slot is empty (a Pokémon fainted): the decision now is who to send in.
+  if (needsReplacement(built.state)) {
+    const rep = recommendReplacement(built.state, searchOpts);
+    if (values.json) {
+      console.log(JSON.stringify(rep, null, 2));
+      return;
+    }
+    const pct = (p: number) => `${(p * 100).toFixed(0).padStart(3)}%`;
+    console.log(`Replacement needed. Position value: ${rep.value.toFixed(2)} (searched ${rep.stats.nodes} positions)\n`);
+    console.log('Send in:');
+    for (const p of rep.mine) console.log(`  ${pct(p.probability)}  ev ${p.expected.toFixed(2)}  worst ${p.worstCase.toFixed(2)}  | ${p.text}`);
+    if (rep.opponent.length > 1 || rep.opponent[0]?.choice.length) {
+      console.log('\nOpponent likely sends in:');
+      for (const p of rep.opponent) console.log(`  ${pct(p.probability)}  | ${p.text}`);
+    }
+    console.log('\nRun again with the new board to get this turn\'s moves.');
+    return;
+  }
+  const rec = recommend(built.state, { ...searchOpts, top: Number(values.top), rootWidth: Number(values['root-width']) });
 
   if (values.json) {
     console.log(JSON.stringify(rec, null, 2));

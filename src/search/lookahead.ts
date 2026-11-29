@@ -1,6 +1,7 @@
 import { jointActions, slotActions, type Action, type EnumerateOptions, type JointAction } from '../battle/actions.js';
-import { isUp, type BattleState, type SideID } from '../battle/state.js';
-import { resolveTurn } from '../battle/turn.js';
+import { applyReplacements, needsReplacement, replacementChoices } from '../battle/replace.js';
+import { cloneState, isUp, type BattleState, type SideID } from '../battle/state.js';
+import { effectiveSpeed, resolveTurn } from '../battle/turn.js';
 import { evaluate } from '../eval/evaluate.js';
 import { solveZeroSum } from './nash.js';
 
@@ -48,10 +49,36 @@ function isTerminal(s: BattleState): boolean {
 
 const PASS: Action = { kind: 'pass' };
 
-/** Value of a board for side 0 after one turn where `side` plays `mine` and the other side plays `theirs`. */
+/** Board after one turn where `side` plays `mine` and the other side plays `theirs` (greedy replacements). */
 function play(s: BattleState, side: SideID, mine: JointAction, theirs: JointAction, stats: SearchStats): BattleState {
   stats.resolutions++;
   return resolveTurn(s, side === 0 ? [mine, theirs] : [theirs, mine]);
+}
+
+/** Board after one turn, with empty slots left for `settle` to fill. */
+function playOpen(s: BattleState, mine: JointAction, theirs: JointAction, stats: SearchStats): BattleState {
+  stats.resolutions++;
+  return resolveTurn(s, [mine, theirs], { replace: 'none' });
+}
+
+/**
+ * Value of a board at the end of a turn with `remaining` turns still to search. If Pokémon fainted,
+ * both players first pick their replacements: a small simultaneous game of its own.
+ */
+export function settle(s: BattleState, remaining: number, opts: LookaheadOptions, stats: SearchStats): number {
+  if (!needsReplacement(s)) return remaining <= 0 ? evaluate(s) : nodeValue(s, remaining, opts, stats);
+  const mine = replacementChoices(s, 0);
+  const theirs = replacementChoices(s, 1);
+  const speed = (side: SideID, idx: number) => effectiveSpeed(s, side, s.sides[side].team[idx]);
+  const M = mine.map((a) =>
+    theirs.map((b) => {
+      const next = cloneState(s);
+      applyReplacements(next, [a, b], speed);
+      return remaining <= 0 ? evaluate(next) : nodeValue(next, remaining, opts, stats);
+    }),
+  );
+  if (mine.length === 1 && theirs.length === 1) return M[0][0];
+  return solveZeroSum(M, 300).value;
 }
 
 /**
@@ -114,12 +141,7 @@ export function nodeValue(s: BattleState, depth: number, opts: LookaheadOptions,
   const width = opts.width ?? 5;
   const mine = pruneJointActions(s, 0, width, opts, stats);
   const theirs = pruneJointActions(s, 1, width, opts, stats);
-  const M = mine.map((a) =>
-    theirs.map((b) => {
-      const next = play(s, 0, a, b, stats);
-      return depth === 1 ? evaluate(next) : nodeValue(next, depth - 1, opts, stats);
-    }),
-  );
+  const M = mine.map((a) => theirs.map((b) => settle(playOpen(s, a, b, stats), depth - 1, opts, stats)));
   return solveZeroSum(M, opts.iterations ?? 400).value;
 }
 
@@ -134,10 +156,5 @@ export function lookaheadMatrix(
   opts: LookaheadOptions,
   stats: SearchStats,
 ): number[][] {
-  return mine.map((a) =>
-    theirs.map((b) => {
-      const next = play(s, 0, a, b, stats);
-      return opts.depth <= 1 ? evaluate(next) : nodeValue(next, opts.depth - 1, opts, stats);
-    }),
-  );
+  return mine.map((a) => theirs.map((b) => settle(playOpen(s, a, b, stats), opts.depth - 1, opts, stats)));
 }

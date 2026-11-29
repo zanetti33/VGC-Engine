@@ -3,9 +3,9 @@ import { dex, megaForme, moveInfo } from '../data.js';
 import type { BoostID } from '../types.js';
 import { onSwitchIn, setTerrain, setWeather } from './abilities.js';
 import type { Action, JointAction, SlotRef } from './actions.js';
+import { applyReplacements, greedyReplacement, needsReplacement } from './replace.js';
 import {
   activePokemon,
-  benchOf,
   cloneState,
   computeStats,
   isGrounded,
@@ -229,7 +229,15 @@ function needsCharge(s: BattleState, p: BattlePokemon, data: MoveData): boolean 
  *
  * Speed ties go to side 1 (the opponent), which keeps recommendations on the safe side.
  */
-export function resolveTurn(input: BattleState, actions: [JointAction, JointAction]): BattleState {
+export interface ResolveOptions {
+  /**
+   * 'auto' (default): refill empty slots with the healthiest bench Pokémon.
+   * 'none': leave them empty so a search can choose the replacements (see replace.ts).
+   */
+  replace?: 'auto' | 'none';
+}
+
+export function resolveTurn(input: BattleState, actions: [JointAction, JointAction], opts: ResolveOptions = {}): BattleState {
   const s = cloneState(input);
   const ctx = new TurnContext();
   const startedActive = new Set<string>();
@@ -285,6 +293,11 @@ export function resolveTurn(input: BattleState, actions: [JointAction, JointActi
   }
 
   endOfTurn(s, startedActive, ctx.protectedNow);
+  if (opts.replace !== 'none' && needsReplacement(s)) {
+    applyReplacements(s, [greedyReplacement(s, 0), greedyReplacement(s, 1)], (side, idx) =>
+      effectiveSpeed(s, side, s.sides[side].team[idx]),
+    );
+  }
   return s;
 }
 
@@ -618,19 +631,12 @@ function endOfTurn(s: BattleState, startedActive: Set<string>, protectedNow: Set
   }
   s.field.trickRoom = Math.max(0, s.field.trickRoom - 1);
 
-  // Replace fainted Pokémon with the healthiest bench member.
+  // Fainted Pokémon leave the field; their slots are refilled by the caller (see replace.ts).
   for (const side of [0, 1] as SideID[]) {
     const sd = s.sides[side];
-    const health = (i: number) => (sd.team[i].alive * sd.team[i].hp) / sd.team[i].stats.hp;
     for (const slot of [0, 1] as SlotID[]) {
       const idx = sd.active[slot];
-      if (idx !== null && isUp(sd.team[idx])) continue;
-      const bench = benchOf(s, side).sort((a, b) => health(b) - health(a));
-      sd.active[slot] = bench.length > 0 ? bench[0] : null;
-      if (bench.length > 0) {
-        sd.team[bench[0]].freshlyIn = true;
-        onSwitchIn(s, side, sd.team[bench[0]]);
-      }
+      if (idx !== null && !isUp(sd.team[idx])) sd.active[slot] = null;
     }
   }
   s.turn += 1;

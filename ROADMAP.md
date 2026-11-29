@@ -44,7 +44,7 @@ It knows everything about my team and only the open team sheet (species, ability
 - [x] Solve with a mixed-strategy Nash equilibrium (regret matching) and report the maximin (safest) play too.
 - [x] Board evaluation: HP fraction, Pokémon remaining, speed control, Tera still available.
 - [x] Multi-turn look-ahead (`--depth`) with action pruning (top-k joint actions per side).
-- [ ] Search the replacement after a knockout instead of picking the healthiest bench Pokémon.
+- [x] Search the replacement after a knockout (simultaneous choice for both players), and recommend it from the CLI.
 - [ ] Time-budgeted iterative deepening, and caching repeated positions.
 - [ ] Monte Carlo sampling over damage rolls, crits, accuracy and opponent spreads.
 - [ ] Team preview: choose the best 4 and the lead.
