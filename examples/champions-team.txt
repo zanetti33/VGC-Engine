@@ -1,0 +1,53 @@
+Runerigus @ Sitrus Berry
+Ability: Wandering Spirit
+EVs: 32 HP / 10 Def / 24 SpD
+Impish Nature
+- Earthquake
+- Poltergeist
+- Will-O-Wisp
+- Trick Room
+
+Charizard @ Charizardite Y
+Ability: Blaze
+EVs: 32 HP / 9 Def / 1 SpA / 24 SpD
+Modest Nature
+- Heat Wave
+- Weather Ball
+- Hurricane
+- Protect
+
+Venusaur @ Venusaurite
+Ability: Chlorophyll
+EVs: 29 HP / 20 SpA / 17 Spe
+Modest Nature
+- Sludge Bomb
+- Giga Drain
+- Earth Power
+- Sleep Powder
+
+Grimmsnarl @ Light Clay
+Ability: Prankster
+EVs: 30 HP / 15 Def / 20 SpD / 1 Spe
+Impish Nature
+- Spirit Break
+- Reflect
+- Light Screen
+- Parting Shot
+
+Politoed @ Mystic Water
+Ability: Drizzle
+EVs: 32 HP / 11 Def / 22 SpA / 1 Spe
+Modest Nature
+- Weather Ball
+- Muddy Water
+- Ice Beam
+- Protect
+
+Archaludon @ Leftovers
+Ability: Stamina
+EVs: 30 HP / 1 Def / 6 SpA / 29 SpD
+Modest Nature
+- Electro Shot
+- Snarl
+- Dragon Pulse
+- Protect

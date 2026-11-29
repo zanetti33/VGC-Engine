@@ -1,5 +1,5 @@
 import { damage, koChance } from '../calc/damage.js';
-import { dex, moveInfo } from '../data.js';
+import { dex, megaForme, moveInfo } from '../data.js';
 import type { BoostID } from '../types.js';
 import { onSwitchIn } from './abilities.js';
 import type { Action, JointAction } from './actions.js';
@@ -7,6 +7,7 @@ import {
   activePokemon,
   benchOf,
   cloneState,
+  computeStats,
   isUp,
   type BattlePokemon,
   type BattleState,
@@ -14,6 +15,16 @@ import {
   type SlotID,
   type Status,
 } from './state.js';
+
+/** Turn a Pokémon into its Mega forme: new species, ability and stats (HP is unchanged). */
+export function megaEvolve(p: BattlePokemon) {
+  const forme = megaForme(p.set);
+  if (!forme) return;
+  const species = dex.species.get(forme);
+  p.set = { ...p.set, species: species.name, ability: species.abilities[0] };
+  p.stats = computeStats(p.set, p.nature, p.evs, p.ivs);
+  p.megaEvolved = true;
+}
 
 const BOOST_MULT = (stage: number) => (stage >= 0 ? (2 + stage) / 2 : 2 / (2 - stage));
 
@@ -133,6 +144,21 @@ export function resolveTurn(input: BattleState, actions: [JointAction, JointActi
         onSwitchIn(s, side, incoming);
       }
     }
+
+  // Mega Evolution happens after switches and before moves, fastest first, and uses the new
+  // forme's Speed for this turn's order (Gen 7+ rules).
+  const megas: { side: SideID; p: BattlePokemon }[] = [];
+  for (const side of [0, 1] as SideID[])
+    for (const slot of [0, 1] as SlotID[]) {
+      const a = actions[side][slot];
+      const p = activePokemon(s, side, slot);
+      if (p && a.kind === 'move' && a.mega && !p.megaEvolved && !s.sides[side].team.some((x) => x.megaEvolved)) megas.push({ side, p });
+    }
+  megas.sort((x, y) => effectiveSpeed(s, y.side, y.p) - effectiveSpeed(s, x.side, x.p));
+  for (const { side, p } of megas) {
+    megaEvolve(p);
+    onSwitchIn(s, side, p);
+  }
 
   const movers: Mover[] = [];
   for (const side of [0, 1] as SideID[])

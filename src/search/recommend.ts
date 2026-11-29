@@ -10,6 +10,9 @@ export interface RecommendOptions {
   tera?: boolean;
   myTeraUsed?: boolean;
   oppTeraUsed?: boolean;
+  mega?: boolean;
+  myMegaUsed?: boolean;
+  oppMegaUsed?: boolean;
   /** Candidate spreads for each opponent team member, by team index. */
   opponentSpreads?: Spread[][];
   iterations?: number;
@@ -75,8 +78,9 @@ function describeJoint(state: BattleState, side: SideID, a: JointAction): string
 }
 
 export function recommend(state: BattleState, opts: RecommendOptions = {}): Recommendation {
-  const mine = jointActions(state, 0, { switches: opts.switches, tera: opts.tera, teraUsed: opts.myTeraUsed } as EnumerateOptions);
-  const theirs = jointActions(state, 1, { switches: opts.switches, tera: opts.tera, teraUsed: opts.oppTeraUsed });
+  const common: EnumerateOptions = { switches: opts.switches, tera: opts.tera, mega: opts.mega ?? true };
+  const mine = jointActions(state, 0, { ...common, teraUsed: opts.myTeraUsed, megaUsed: opts.myMegaUsed });
+  const theirs = jointActions(state, 1, { ...common, teraUsed: opts.oppTeraUsed, megaUsed: opts.oppMegaUsed });
   const scenarios = spreadScenarios(state, opts.opponentSpreads);
   const M: number[][] = mine.map(() => new Array(theirs.length).fill(0));
   for (const sc of scenarios) {

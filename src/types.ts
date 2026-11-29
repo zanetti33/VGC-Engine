@@ -16,6 +16,8 @@ export interface TeamMember {
   moves: string[];
   evs?: Partial<StatsTable>;
   ivs?: Partial<StatsTable>;
+  /** Pokémon Champions Stat Points (0-32 per stat, 66 total), when the sheet uses them. */
+  statPoints?: Partial<StatsTable>;
   gender?: 'M' | 'F' | 'N';
 }
 

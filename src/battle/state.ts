@@ -27,6 +27,7 @@ export interface BattlePokemon {
   /** Protect used successfully last turn (next one succeeds 1/3 of the time). */
   protectedLastTurn: boolean;
   terastallized: boolean;
+  megaEvolved: boolean;
 }
 
 export interface SideState {
@@ -75,6 +76,7 @@ export function makeBattlePokemon(sideTag: string, set: TeamMember, spread?: Spr
     freshlyIn: true,
     protectedLastTurn: false,
     terastallized: false,
+    megaEvolved: false,
   };
 }
 

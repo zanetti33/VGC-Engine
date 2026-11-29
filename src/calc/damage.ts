@@ -53,12 +53,16 @@ function cacheKey(state: BattleState, atkSide: SideID, a: BattlePokemon, d: Batt
   const s = state.sides;
   return [
     a.id,
+    a.set.species,
+    a.set.ability,
     a.spreadLabel,
     Math.round(a.hp),
     a.status,
     JSON.stringify(a.boosts),
     a.terastallized,
     d.id,
+    d.set.species,
+    d.set.ability,
     d.spreadLabel,
     Math.round(d.hp) === d.stats.hp, // Multiscale-style abilities care about full HP
     d.status,

@@ -65,6 +65,8 @@ export function parseSet(block: string): TeamMember {
       member.teraType = line.split(':')[1].trim();
     } else if (/^EVs:/i.test(line)) {
       member.evs = parseStatLine(line.slice(line.indexOf(':') + 1));
+    } else if (/^(SPs|Stat Points):/i.test(line)) {
+      member.statPoints = parseStatLine(line.slice(line.indexOf(':') + 1));
     } else if (/^IVs:/i.test(line)) {
       member.ivs = parseStatLine(line.slice(line.indexOf(':') + 1));
     } else if (/ Nature$/i.test(line)) {

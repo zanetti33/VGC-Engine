@@ -60,14 +60,15 @@ const STAT_ALIASES: Record<string, StatID> = {
 };
 
 /** Recognise headers such as "HP EV", "ev_spa", "SpA EVs", "Speed IV". */
-function statColumn(header: string): { kind: 'evs' | 'ivs'; stat: StatID } | undefined {
+function statColumn(header: string): { kind: 'evs' | 'ivs' | 'statPoints'; stat: StatID } | undefined {
   const h = norm(header);
-  const m = h.match(/^(evs?|ivs?)(.+)$/) ?? h.match(/^(.+?)(evs?|ivs?)$/);
-  if (!m) return undefined;
-  const [kindRaw, statRaw] = m[1].startsWith('ev') || m[1].startsWith('iv') ? [m[1], m[2]] : [m[2], m[1]];
-  const stat = STAT_ALIASES[statRaw];
-  if (!stat) return undefined;
-  return { kind: kindRaw.startsWith('ev') ? 'evs' : 'ivs', stat };
+  const kindOf = (k: string) => (k.startsWith('ev') ? 'evs' : k.startsWith('iv') ? 'ivs' : 'statPoints');
+  // Try "EV HP" style first, then "HP EV" style; "SpA EV" must not be read as "SP" + "aev".
+  const prefix = h.match(/^(evs?|ivs?|sps?)(.+)$/);
+  if (prefix && STAT_ALIASES[prefix[2]]) return { kind: kindOf(prefix[1]), stat: STAT_ALIASES[prefix[2]] };
+  const suffix = h.match(/^(.+?)(evs?|ivs?|sps?)$/);
+  if (suffix && STAT_ALIASES[suffix[1]]) return { kind: kindOf(suffix[2]), stat: STAT_ALIASES[suffix[1]] };
+  return undefined;
 }
 
 function parseInlineStats(text: string): Partial<StatsTable> {
@@ -109,6 +110,7 @@ export function parseCsvTeam(text: string): TeamMember[] {
       else if (h === 'moves') m.moves.push(...value.split('/').map((s) => s.trim()).filter(Boolean));
       else if (h === 'evs') m.evs = { ...m.evs, ...parseInlineStats(value) };
       else if (h === 'ivs') m.ivs = { ...m.ivs, ...parseInlineStats(value) };
+      else if (h === 'sps' || h === 'statpoints') m.statPoints = { ...m.statPoints, ...parseInlineStats(value) };
       else {
         const col = statColumn(header);
         if (col) {

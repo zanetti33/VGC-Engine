@@ -1,4 +1,5 @@
 import { Dex } from '@pkmn/dex';
+import { SP_MAX_PER_STAT, SP_MAX_TOTAL } from './format.js';
 import type { StatsTable, TeamMember } from './types.js';
 
 export const GEN = 9;
@@ -92,7 +93,12 @@ export function validateMember(m: TeamMember): string[] {
   if (m.teraType && !dex.types.get(m.teraType).exists) problems.push(`${who}: unknown Tera type "${m.teraType}"`);
   if (m.moves.length === 0) problems.push(`${who}: no moves`);
   for (const mv of m.moves) if (!dex.moves.get(mv).exists) problems.push(`${who}: unknown move "${mv}"`);
-  if (m.evs) {
+  if (m.statPoints) {
+    const total = Object.values(m.statPoints).reduce((a, b) => a + (b ?? 0), 0);
+    if (total > SP_MAX_TOTAL) problems.push(`${who}: Stat Points total ${total} exceeds ${SP_MAX_TOTAL}`);
+    for (const [k, v] of Object.entries(m.statPoints))
+      if ((v ?? 0) > SP_MAX_PER_STAT) problems.push(`${who}: ${v} Stat Points in ${k} exceeds ${SP_MAX_PER_STAT}`);
+  } else if (m.evs) {
     const total = Object.values(m.evs).reduce((a, b) => a + (b ?? 0), 0);
     if (total > 510) problems.push(`${who}: EVs total ${total} exceeds 510`);
   }
@@ -101,4 +107,21 @@ export function validateMember(m: TeamMember): string[] {
 
 export function validateTeam(team: TeamMember[]): string[] {
   return team.flatMap(validateMember);
+}
+
+/** The Mega forme this set can turn into with its held item, if any. */
+export function megaForme(set: { species: string; item?: string }): string | undefined {
+  if (!set.item) return undefined;
+  const item = dex.items.get(set.item);
+  if (!item.exists || !item.megaStone) return undefined;
+  const species = dex.species.get(set.species);
+  if (!species.exists || species.isMega) return undefined;
+  const stone = item.megaStone as unknown;
+  if (typeof stone === 'string') {
+    // Older @pkmn/dex versions: a single forme name plus `megaEvolves`.
+    const evolves = (item as unknown as { megaEvolves?: string }).megaEvolves;
+    return evolves === species.baseSpecies || evolves === species.name ? stone : undefined;
+  }
+  const map = stone as Record<string, string>;
+  return map[species.name] ?? map[species.baseSpecies];
 }

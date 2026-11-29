@@ -1,4 +1,4 @@
-import { moveInfo } from '../data.js';
+import { megaForme, moveInfo } from '../data.js';
 import { activePokemon, benchOf, type BattleState, type SideID, type SlotID } from './state.js';
 
 export interface SlotRef {
@@ -7,7 +7,7 @@ export interface SlotRef {
 }
 
 export type Action =
-  | { kind: 'move'; move: string; target?: SlotRef; tera?: boolean }
+  | { kind: 'move'; move: string; target?: SlotRef; tera?: boolean; mega?: boolean }
   | { kind: 'switch'; to: number }
   | { kind: 'pass' };
 
@@ -18,6 +18,9 @@ export interface EnumerateOptions {
   /** Also offer every move with Terastallization (once per battle per side). */
   tera?: boolean;
   teraUsed?: boolean;
+  /** Offer Mega Evolution for Pokémon holding their Mega Stone (once per battle per side). */
+  mega?: boolean;
+  megaUsed?: boolean;
 }
 
 export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts: EnumerateOptions = {}): Action[] {
@@ -42,6 +45,10 @@ export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts
     if (opts.tera && !opts.teraUsed && me.set.teraType && !me.terastallized && info.category !== 'Status') {
       out.push(...base.map((a) => ({ ...a, tera: true }) as Action));
     }
+    const sideMegaUsed = opts.megaUsed || state.sides[side].team.some((p) => p.megaEvolved);
+    if (opts.mega && !sideMegaUsed && !me.megaEvolved && megaForme(me.set)) {
+      out.push(...base.map((a) => ({ ...a, mega: true }) as Action));
+    }
   }
   if (opts.switches) for (const to of benchOf(state, side)) out.push({ kind: 'switch', to });
   if (out.length === 0) out.push({ kind: 'pass' });
@@ -57,6 +64,8 @@ export function jointActions(state: BattleState, side: SideID, opts: EnumerateOp
       if (x.kind === 'switch' && y.kind === 'switch' && x.to === y.to) continue;
       // Only one Pokémon can Terastallize.
       if (x.kind === 'move' && y.kind === 'move' && x.tera && y.tera) continue;
+      // Only one Mega Evolution per side.
+      if (x.kind === 'move' && y.kind === 'move' && x.mega && y.mega) continue;
       out.push([x, y]);
     }
   return out;
@@ -76,5 +85,5 @@ export function describeAction(state: BattleState, side: SideID, slot: SlotID, a
     const name = t ? t.set.nickname ?? t.set.species : `slot ${a.target.slot + 1}`;
     target = a.target.side === side ? ` → ally ${name}` : ` → ${name}`;
   }
-  return `${who}: ${a.tera ? 'Tera + ' : ''}${a.move}${target}`;
+  return `${who}: ${a.mega ? 'Mega + ' : ''}${a.tera ? 'Tera + ' : ''}${a.move}${target}`;
 }

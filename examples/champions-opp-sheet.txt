@@ -1,0 +1,47 @@
+Incineroar @ Sitrus Berry
+Ability: Intimidate
+Careful Nature
+- Fake Out
+- Flare Blitz
+- Knock Off
+- Parting Shot
+
+Garchomp @ Choice Scarf
+Ability: Rough Skin
+Jolly Nature
+- Earthquake
+- Dragon Claw
+- Rock Slide
+- Stomping Tantrum
+
+Gengar @ Gengarite
+Ability: Cursed Body
+Timid Nature
+- Shadow Ball
+- Sludge Bomb
+- Protect
+- Icy Wind
+
+Whimsicott @ Focus Sash
+Ability: Prankster
+Timid Nature
+- Tailwind
+- Moonblast
+- Encore
+- Protect
+
+Kingambit @ Black Glasses
+Ability: Defiant
+Adamant Nature
+- Kowtow Cleave
+- Sucker Punch
+- Iron Head
+- Protect
+
+Amoonguss @ Rocky Helmet
+Ability: Regenerator
+Bold Nature
+- Spore
+- Rage Powder
+- Pollen Puff
+- Protect

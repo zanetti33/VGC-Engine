@@ -10,6 +10,7 @@ It knows everything about my team and only the open team sheet (species, ability
 - [x] Parse the opponent's open team sheet in the same format (EVs/IVs omitted).
 - [x] Parse a CSV spreadsheet export of a team (one row per Pokémon).
 - [x] Validate species, moves, items and abilities against game data and report typos.
+- [x] Pokémon Champions Stat Points (32 per stat, 66 total), auto-detected, for my team and inferred opponent spreads.
 
 ### M2: Damage calculation (done in v0.1)
 - [x] Wrap `@smogon/calc` (Gen 9, doubles) for every attacker × move × target.
@@ -29,6 +30,8 @@ It knows everything about my team and only the open team sheet (species, ability
 - [x] Turn order: priority, Speed, Tailwind, Trick Room, Choice Scarf, paralysis.
 - [x] Expected-value turn resolution (Protect, Fake Out flinch, fainted Pokémon don't act, retargeting).
 - [x] Tera as an action modifier for both sides (`--tera`).
+- [x] Mega Evolution as an action modifier (forme, ability and Speed change the same turn, once per side).
+- [ ] Two-turn moves (Electro Shot outside rain, Solar Beam outside sun).
 - [x] Intimidate and weather/terrain abilities on switch-in, Ruin abilities, Booster Energy.
 - [x] Stat-changing moves and secondaries, status moves, drain/recoil, burn/poison/Leftovers/Grassy Terrain residuals.
 - [ ] Redirection (Follow Me, Rage Powder), Wide Guard, Taunt, Encore, Choice lock.

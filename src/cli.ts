@@ -6,7 +6,8 @@ import { activePokemon, type BattleState, type SideID, type SlotID } from './bat
 import { effectiveSpeed } from './battle/turn.js';
 import { damage } from './calc/damage.js';
 import { moveInfo, validateTeam } from './data.js';
-import { parseTeam } from './parse/index.js';
+import { applyStatSystem, type StatSystem } from './format.js';
+import { parseTeamRaw } from './parse/index.js';
 import { recommend, type ScoredPlay } from './search/recommend.js';
 
 const HELP = `vgc-engine: recommend the best play for the current VGC doubles turn
@@ -22,6 +23,9 @@ Options:
   --opp-leads       Opponent's two Pokémon on the field (if no --state)
   --switches        Also consider switching
   --tera            Also consider Terastallizing
+  --no-mega         Do not consider Mega Evolution (on by default when a Mega Stone is held)
+  --stats <system>  auto | ev | sp. "sp" = Pokémon Champions Stat Points (32 per stat, 66 total).
+                    auto (default) detects Stat Points from my team sheet.
   --calcs           Print the damage calcs for every attack on the board
   --top <n>         How many plays to show (default 5)
   --json            Print machine-readable JSON
@@ -61,6 +65,7 @@ function printCalcs(state: BattleState) {
 
 function main() {
   const { values } = parseArgs({
+    allowNegative: true,
     options: {
       team: { type: 'string', short: 't' },
       opp: { type: 'string', short: 'o' },
@@ -69,6 +74,8 @@ function main() {
       'opp-leads': { type: 'string' },
       switches: { type: 'boolean', default: false },
       tera: { type: 'boolean', default: false },
+      mega: { type: 'boolean', default: true },
+      stats: { type: 'string', default: 'auto' },
       calcs: { type: 'boolean', default: false },
       top: { type: 'string', default: '5' },
       json: { type: 'boolean', default: false },
@@ -79,8 +86,15 @@ function main() {
     console.log(HELP);
     process.exit(values.help ? 0 : 1);
   }
-  const myTeam = parseTeam(readFileSync(values.team, 'utf8'));
-  const oppTeam = parseTeam(readFileSync(values.opp, 'utf8'));
+  if (!['auto', 'ev', 'sp'].includes(values.stats!)) {
+    console.error(`--stats must be auto, ev or sp (got "${values.stats}")`);
+    process.exit(1);
+  }
+  // The format's stat system comes from my sheet (the open team sheet has no stats to detect it from).
+  const mine = applyStatSystem(parseTeamRaw(readFileSync(values.team, 'utf8')), values.stats as StatSystem | 'auto');
+  const system = mine.system;
+  const myTeam = mine.team;
+  const oppTeam = applyStatSystem(parseTeamRaw(readFileSync(values.opp, 'utf8')), system).team;
   const problems = [...validateTeam(myTeam), ...validateTeam(oppTeam)];
   if (problems.length) {
     console.error('Team sheet problems:\n  ' + problems.join('\n  '));
@@ -95,12 +109,15 @@ function main() {
     const opp = split(values['opp-leads']) ?? oppTeam.slice(0, 2).map((m) => m.species);
     board = { me: { active: me as [string, string] }, opp: { active: opp as [string, string] } };
   }
-  const built = buildBoard(myTeam, oppTeam, board);
+  const built = buildBoard(myTeam, oppTeam, board, { statSystem: system });
   const rec = recommend(built.state, {
     switches: values.switches,
     tera: values.tera,
     myTeraUsed: built.myTeraUsed,
     oppTeraUsed: built.oppTeraUsed,
+    mega: values.mega,
+    myMegaUsed: built.myMegaUsed,
+    oppMegaUsed: built.oppMegaUsed,
     opponentSpreads: built.opponentSpreads,
     top: Number(values.top),
   });
@@ -110,6 +127,7 @@ function main() {
     return;
   }
   const s = built.state;
+  console.log(`Stat system: ${system === 'sp' ? 'Stat Points (Champions)' : 'EVs/IVs'}`);
   console.log(`Turn ${s.turn}: ${name(s, 0, 0)} + ${name(s, 0, 1)}  vs  ${name(s, 1, 0)} + ${name(s, 1, 1)}`);
   const speeds = ([0, 1] as SideID[]).flatMap((side) =>
     ([0, 1] as SlotID[]).map((slot) => activePokemon(s, side, slot)).filter((p) => !!p).map((p) => `${p!.set.species} ${effectiveSpeed(s, side, p!)}`),

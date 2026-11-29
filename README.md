@@ -9,6 +9,22 @@ You give it:
 
 It then recommends what your two active Pokémon should do this turn.
 
+## Formats
+
+- **Scarlet/Violet style** (EVs 0-252, 510 total, IVs, Tera with `--tera`).
+- **Pokémon Champions style** (Stat Points: 0-32 per stat, 66 total, IVs always 31, Mega Evolution).
+  Stat Points are detected automatically when every value on the `EVs:` line is at most 32 and they total at most 66,
+  or you can write `SPs: 32 HP / 2 Atk / 32 SpD`, use `SP` spreadsheet columns (`HP SP`, `SpA SP`), or force it with `--stats sp`.
+  At level 50 each Stat Point adds exactly +1 to the stat, so the engine feeds the damage calc the equivalent EVs (4 for the first point, 8 for each one after).
+  Hidden opponent spreads are then guessed in Stat Points as well (for example 32 SpA / 32 Spe / 2 HP).
+- **Mega Evolution** is considered automatically for any Pokémon holding its Mega Stone (once per side per battle; `--no-mega` turns it off).
+  The new forme's ability (Drought, Thick Fat, ...) and stats apply from that turn, including turn order.
+
+```bash
+npm run cli -- -t examples/champions-team.txt -o examples/champions-opp-sheet.txt \
+  --leads "Charizard,Venusaur" --opp-leads "Incineroar,Gengar"
+```
+
 ## How it works
 
 1. **Parsing** (`src/parse`): Showdown paste or CSV into team members, validated against game data from `@pkmn/dex` (typos are reported).
@@ -74,7 +90,7 @@ Recommended plays (mixed strategy, % = how often to pick it):
 }
 ```
 
-- `hp` is a percentage. `notFresh: true` means it has been out for a turn already (Fake Out fails).
+- `hp` is a percentage. `megaEvolved: true` marks a Pokémon that has already Mega Evolved (`megaUsed: true` on a side if its Mega fainted). `notFresh: true` means it has been out for a turn already (Fake Out fails).
 - On turn 1 the leads' Intimidate / weather / terrain are applied automatically unless boosts are listed.
 
 ### Spreadsheet (CSV) format

@@ -1,6 +1,9 @@
+import type { StatSystem } from '../format.js';
+import { megaForme } from '../data.js';
 import { inferSpreads } from '../infer/spreads.js';
 import type { BoostID, Spread, TeamMember } from '../types.js';
 import { onSwitchIn } from './abilities.js';
+import { megaEvolve } from './turn.js';
 import { makeBattlePokemon, makeSide, type BattleState, type FieldState, type Status } from './state.js';
 
 export interface PokemonStateInput {
@@ -9,6 +12,8 @@ export interface PokemonStateInput {
   status?: Status;
   boosts?: Partial<Record<BoostID, number>>;
   terastallized?: boolean;
+  /** Already Mega Evolved. */
+  megaEvolved?: boolean;
   fainted?: boolean;
   /** True if it has already been on the field a turn (Fake Out no longer works). */
   notFresh?: boolean;
@@ -25,6 +30,7 @@ export interface SideStateInput {
   lightScreen?: number;
   auroraVeil?: number;
   teraUsed?: boolean;
+  megaUsed?: boolean;
   pokemon?: Record<string, PokemonStateInput>;
 }
 
@@ -51,6 +57,8 @@ export interface BuiltBoard {
   opponentSpreads: Spread[][];
   myTeraUsed: boolean;
   oppTeraUsed: boolean;
+  myMegaUsed: boolean;
+  oppMegaUsed: boolean;
 }
 
 function buildSide(tag: string, team: TeamMember[], input: SideStateInput, spreads?: Spread[][]) {
@@ -75,6 +83,7 @@ function buildSide(tag: string, team: TeamMember[], input: SideStateInput, sprea
       p.terastallized = !!st.terastallized;
       p.freshlyIn = !st.notFresh;
       p.protectedLastTurn = !!st.protectedLastTurn;
+      if (st.megaEvolved && megaForme(p.set)) megaEvolve(p);
     }
     return p;
   });
@@ -84,12 +93,23 @@ function buildSide(tag: string, team: TeamMember[], input: SideStateInput, sprea
   side.lightScreen = input.lightScreen ?? 0;
   side.auroraVeil = input.auroraVeil ?? 0;
   const reorderedSpreads = spreads ? order.map((i) => spreads[i]) : [];
-  return { side, spreads: reorderedSpreads, teraUsed: !!input.teraUsed || members.some((m) => m.terastallized) };
+  return {
+    side,
+    spreads: reorderedSpreads,
+    teraUsed: !!input.teraUsed || members.some((m) => m.terastallized),
+    megaUsed: !!input.megaUsed || members.some((m) => m.megaEvolved),
+  };
 }
 
 /** Build a board from my team, the opponent's open team sheet and a description of the current turn. */
-export function buildBoard(myTeam: TeamMember[], oppTeam: TeamMember[], input: BoardInput): BuiltBoard {
-  const oppSpreads = oppTeam.map(inferSpreads);
+export interface BuildOptions {
+  /** Stat system used by the format, so hidden opponent spreads are guessed in the same system. */
+  statSystem?: StatSystem;
+}
+
+export function buildBoard(myTeam: TeamMember[], oppTeam: TeamMember[], input: BoardInput, options: BuildOptions = {}): BuiltBoard {
+  const system = options.statSystem ?? 'ev';
+  const oppSpreads = oppTeam.map((m) => inferSpreads(m, system));
   const me = buildSide('p1', myTeam, input.me);
   const opp = buildSide('p2', oppTeam, input.opp, oppSpreads);
   const state: BattleState = {
@@ -115,5 +135,7 @@ export function buildBoard(myTeam: TeamMember[], oppTeam: TeamMember[], input: B
     opponentSpreads: opp.spreads,
     myTeraUsed: me.teraUsed,
     oppTeraUsed: opp.teraUsed,
+    myMegaUsed: me.megaUsed,
+    oppMegaUsed: opp.megaUsed,
   };
 }
