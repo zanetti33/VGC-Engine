@@ -144,6 +144,10 @@ One row per Pokémon. Headers are matched loosely (case and punctuation ignored)
 A single `EVs` / `IVs` column in Showdown style (`252 HP / 252 Atk`) and a `Moves` column separated by `/` also work.
 See [`examples/my-team.csv`](examples/my-team.csv). Export from Excel / Google Sheets with "Download as CSV".
 
+## Self-play
+
+`npm run selfplay -- examples/champions-team.txt examples/champions-opp-sheet.txt [depth] [maxTurns]` lets the engine play both sides from team preview to the end and prints every turn (choices, order, damage, HP). It is the quickest way to spot odd decisions or broken mechanics.
+
 ## Library use
 
 ```ts

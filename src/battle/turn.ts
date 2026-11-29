@@ -362,13 +362,15 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
   const info = moveInfo(m.action.move);
   ctx.moved.add(p.id);
   const flinched = ctx.flinch.get(p.id) ?? 0;
+  const statusBefore = p.status;
   const act = p.alive * (1 - flinched) * statusActChance(p, data);
   const notes = [p.alive < 0.995 ? `${pct(p.alive)} to still be standing` : '', flinched > 0.005 ? `${pct(flinched)} flinched` : '']
     .filter(Boolean)
     .join(', ');
   ctx.say(`${nameOf(p)} uses ${info.name}${notes ? ` (${notes})` : ''}`);
   if (act <= 0) {
-    ctx.say(`  ...but cannot act`);
+    const why = flinched >= 0.995 ? 'flinched' : statusBefore === 'slp' ? 'is asleep' : statusBefore === 'frz' ? 'is frozen' : 'cannot act';
+    ctx.say(`  ...but it ${why}`);
     return;
   }
   if (p.taunt > 0 && info.category === 'Status') return;

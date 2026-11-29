@@ -1,5 +1,5 @@
 import { describeAction, jointActions, type EnumerateOptions, type JointAction } from '../battle/actions.js';
-import { computeStats, type BattleState, type SideID, cloneState } from '../battle/state.js';
+import { activePokemon, computeStats, type BattleState, type SideID, cloneState } from '../battle/state.js';
 import { resolveTurn } from '../battle/turn.js';
 import type { Spread } from '../types.js';
 import { applyReplacements, replacementChoices } from '../battle/replace.js';
@@ -86,7 +86,9 @@ export function spreadScenarios(state: BattleState, spreads?: Spread[][]): { sta
 }
 
 function describeJoint(state: BattleState, side: SideID, a: JointAction): string[] {
-  return [describeAction(state, side, 0, a[0]), describeAction(state, side, 1, a[1])];
+  // Leave out empty slots (only one Pokémon left on the field).
+  const out = ([0, 1] as const).filter((slot) => activePokemon(state, side, slot)).map((slot) => describeAction(state, side, slot, a[slot]));
+  return out.length ? out : ['(nothing)'];
 }
 
 export function recommend(state: BattleState, opts: RecommendOptions = {}): Recommendation {
