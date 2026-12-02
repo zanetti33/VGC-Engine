@@ -47,3 +47,44 @@ Measured 2 December 2026, branch `bot-strength`. Reproduce with `npm run arena -
   function (see ROADMAP "Next") is the usual way to make it competitive.
 - The example matchup (Lorenzo's team vs the example opponent sheet) is lopsided on Showdown: the
   example team wins about 90% of games whichever bot plays it.
+
+## Neural networks (value network and policy prior)
+
+Pure TypeScript networks (no dependencies), trained on CPU from self-play on Showdown's simulator.
+The pool now has 19 teams; 4 of them (trap-nava, trickroom-yukihiro, rain-tricki, balance-okaime)
+are never used for training and serve as a test set of unseen teams.
+
+- **Value network** (`eval=nn`): 126 board features (HP, status, boosts, speed order, best hit
+  each way between every pair of active Pokémon, bench threats, field, damage race) → 32 → 1.
+  Target: ½·game result + ½·search value. Generation 1 is trained on 2,400 games between depth-1
+  and depth-2 v1 agents; generation 2 adds 800 games where the generation-1 network plays itself
+  and v1 (54k positions in all).
+- **Policy prior** (`prior=nn`): scores each joint action (what each slot does, expected damage,
+  KOs, Protect, speed control, switches) on the board; trained on 11.7k search decisions to predict
+  the depth-2 search's equilibrium. Below the root it keeps the most likely `2·width` joint actions
+  (or `pkeep`) before the usual pruning.
+
+| A | B | Teams | Games | A scores |
+|---|---|---|---|---|
+| depth=2, eval=nn (generation 1) | depth=2 | pool | 160 | 53.8% ± 7.7 |
+| depth=2, eval=nn (generation 2) | depth=2 | pool | 160 | **55.0% ± 7.7** (+35 Elo) |
+| depth=2, eval=nn (generation 2) | depth=2 | held-out teams only | 119 | 51.3% ± 9.0 |
+| depth=2, prior=nn | depth=2 | pool | 160 | 50.0% ± 7.7, at half the search time |
+| depth=2, eval=nn (gen 2), prior=nn | depth=2 | pool | 160 | 54.4% ± 7.7 |
+| depth=3, eval=nn, prior=nn, pkeep=5 | depth=2, eval=nn | pool | 80 | 53.8% ± 10.9 (about 3x the time per move) |
+
+On held-out positions the value network predicts the winner 73.5% of the time, against 69.3% for
+the hand-set evaluation. The search with it is about 1.7x slower (encoding a board costs ~85 µs).
+
+What this says:
+
+- The value network is a small, consistent gain on the training teams (54-55% over two
+  generations, +30-35 Elo), but on teams it has never seen it is even with v1: with 19 teams it
+  partly learns the teams rather than the game. More teams (the meta gauntlet) and more games are
+  the way to make it generalise.
+- The policy prior does not change the strength at depth 2 but halves the work, which is what
+  makes deeper search affordable: depth 3 with the prior scores 53.8% against depth 2 with the
+  same network (80 games, not yet significant).
+- Self-play is the bottleneck (about 40 games a minute with v1 agents, 20 with the network at
+  depth 2, on 4 cores); the networks themselves train in minutes on a CPU. A GPU would not help at this size; more CPU
+  cores would (see `scripts/selfplay-loop.ts`).

@@ -23,13 +23,19 @@ const { values } = parseArgs({
     lr: { type: 'string', default: '0.001' },
     l2: { type: 'string', default: '0.0001' },
     seed: { type: 'string', default: '1' },
+    /** Only files named like selfplay-<iteration>-<shard>.jsonl from this iteration on (selfplay-loop). */
+    'min-iter': { type: 'string' },
   },
 });
 
 const pattern = values.data!;
 const dir = dirname(pattern);
 const re = new RegExp('^' + basename(pattern).replace(/[.]/g, '\\.').replace(/\*/g, '.*') + '$');
-const files = readdirSync(dir).filter((f) => re.test(f)).map((f) => join(dir, f));
+const minIter = values['min-iter'] ? Number(values['min-iter']) : undefined;
+const files = readdirSync(dir)
+  .filter((f) => re.test(f))
+  .filter((f) => minIter === undefined || Number(/-(\d+)-\d+\.jsonl$/.exec(f)?.[1] ?? 0) >= minIter)
+  .map((f) => join(dir, f));
 const lambda = Number(values.lambda);
 const rows: { x: number[]; y: number; z: number; g: string }[] = [];
 for (const f of files) {

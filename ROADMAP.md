@@ -71,9 +71,12 @@ It knows everything about my team and only the open team sheet (species, ability
 - [ ] **Opponent prediction from Showdown replays** (older regulations included): how often humans
   pick each kind of play in each kind of position. Used only to predict the opponent; the bot's own
   decisions stay game-theoretic and do not imitate humans.
-- [ ] **Value network, then policy network**, following the neural-network research report
-  (https://claude.ai/artifact/SuBqmR4g1nxcBqR4LvTAVY): a learnt evaluation for the leaves, then
-  learnt move priors to guide pruning / MCTS.
+- [x] **Value network, then policy network**, following the neural-network research report
+  (https://claude.ai/artifact/SuBqmR4g1nxcBqR4LvTAVY): a learnt evaluation for the leaves
+  (`eval=nn`), learnt move priors for pruning (`prior=nn`), and a self-play loop that retrains and
+  gates new networks (`scripts/selfplay-loop.ts`). Small gain on the training teams, even on unseen
+  teams so far: see docs/benchmarks.md.
+- [ ] More self-play generations and more teams, so the networks generalise to unseen teams.
 - [ ] **Team-building engine** on top of the gauntlet and the engine.
 
 ### M6: Interfaces
