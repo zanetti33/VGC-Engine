@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "cli": "tsx src/cli.ts",
     "selfplay": "tsx scripts/selfplay.ts",
-    "play": "tsx src/play/server.ts"
+    "play": "tsx src/play/server.ts",
+    "sync:regulation": "tsx scripts/sync-regulation.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {

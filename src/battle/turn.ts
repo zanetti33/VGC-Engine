@@ -1,6 +1,7 @@
 import { damage, koChance } from '../calc/damage.js';
 import { dex, megaForme, moveData, moveInfo } from '../data.js';
 import type { BoostID } from '../types.js';
+import { mechanics } from '../regulation/mechanics.js';
 import { onSwitchIn, setTerrain, setWeather } from './abilities.js';
 import type { Action, JointAction, SlotRef } from './actions.js';
 import { applyReplacements, greedyReplacement, needsReplacement } from './replace.js';
@@ -153,34 +154,42 @@ function inflict(p: BattlePokemon, status: Status) {
   p.toxicCounter = 0;
 }
 
-/**
- * Chance that a Pokémon gets to act this turn because of its status. Sleep lasts 1-3 turns, so on
- * the k-th attempt after falling asleep the chance of being awake is (k-1)/3.
- */
+/** Chance that a Pokémon gets to act this turn because of its status (see regulation/mechanics.ts). */
 function statusActChance(p: BattlePokemon, data: MoveData, ctx?: TurnContext): number {
   if (ctx?.rng) return statusActRandom(p, data, ctx);
+  const mech = mechanics();
   if (p.status === 'slp') {
     if (data.id === 'sleeptalk') return 1;
     p.sleepTurns += 1;
-    const awake = Math.min(1, (p.sleepTurns - 1) / 3);
-    if (p.sleepTurns >= 4) p.status = undefined;
+    const awake = mech.awakeChance(p.sleepTurns);
+    if (p.sleepTurns >= mech.sleepMaxAttempts) p.status = undefined;
     return awake;
   }
-  if (p.status === 'frz') return 0.2;
-  if (p.status === 'par') return 0.75;
+  if (p.status === 'frz') {
+    if (data.flags.defrost) return 1;
+    p.sleepTurns += 1; // shared "turns in this status" counter
+    const thaw = mech.thawChance(p.sleepTurns);
+    if (p.sleepTurns >= mech.freezeMaxAttempts) p.status = undefined;
+    return thaw;
+  }
+  if (p.status === 'par') return 1 - mech.fullParalysis;
   return 1;
 }
 
 /**
- * Random-mode version (a real game): sleep lasts 1-3 turns, so after k-1 failed attempts the
- * Pokémon wakes on attempt k with chance 1/3, 1/2, 1 (k = 2, 3, 4); a frozen Pokémon thaws 20% of
- * the time; a paralysed one is fully paralysed 25% of the time.
+ * Random-mode version (a real game), with the regulation's rules (regulation/mechanics.ts): the
+ * Pokémon wakes on attempt k with the chance of waking then given it slept through the attempts
+ * before, thaws with the per-attempt thaw chance, and is fully paralysed with its chance.
  */
 function statusActRandom(p: BattlePokemon, data: MoveData, ctx: TurnContext): number {
+  const mech = mechanics();
   if (p.status === 'slp') {
     if (data.id === 'sleeptalk') return 1;
     p.sleepTurns += 1;
-    const wake = p.sleepTurns <= 1 ? 0 : 1 / (5 - p.sleepTurns);
+    const k = p.sleepTurns;
+    const before = k <= 1 ? 0 : mech.awakeChance(k - 1);
+    const now = k >= mech.sleepMaxAttempts ? 1 : mech.awakeChance(k);
+    const wake = before >= 1 ? 1 : (now - before) / (1 - before);
     if (ctx.roll(wake)) {
       p.status = undefined;
       p.sleepTurns = 0;
@@ -190,14 +199,17 @@ function statusActRandom(p: BattlePokemon, data: MoveData, ctx: TurnContext): nu
     return 0;
   }
   if (p.status === 'frz') {
-    if (ctx.roll(0.2) || data.flags.defrost) {
+    p.sleepTurns += 1; // shared "turns in this status" counter
+    const thaw = data.flags.defrost || p.sleepTurns >= mech.freezeMaxAttempts ? 1 : mech.thawChance(p.sleepTurns);
+    if (ctx.roll(thaw)) {
       p.status = undefined;
+      p.sleepTurns = 0;
       ctx.say(`${nameOf(p)} thawed out!`);
       return 1;
     }
     return 0;
   }
-  if (p.status === 'par') return ctx.roll(0.75) ? 1 : 0;
+  if (p.status === 'par') return ctx.roll(1 - mech.fullParalysis) ? 1 : 0;
   return 1;
 }
 

@@ -6,6 +6,7 @@ import { buildBoard } from '../src/battle/setup.js';
 import { resolveTurn } from '../src/battle/turn.js';
 import type { JointAction } from '../src/battle/actions.js';
 import { Game } from '../src/play/game.js';
+import { latestRegulation, setActiveRegulation } from '../src/regulation/index.js';
 
 const mine = applyStatSystem(parseTeamRaw(readFileSync('examples/champions-team.txt', 'utf8')));
 const opp = applyStatSystem(parseTeamRaw(readFileSync('examples/champions-opp-sheet.txt', 'utf8')), mine.system).team;
@@ -18,7 +19,7 @@ function seeded(seed: number) {
 }
 
 const board = () =>
-  buildBoard(mine.team, opp, { me: { active: ['Charizard', 'Grimmsnarl'] }, opp: { active: ['Kingambit', 'Amoonguss'] } }, { statSystem: mine.system })
+  buildBoard(mine.team, opp, { me: { active: ['Charizard', 'Grimmsnarl'] }, opp: { active: ['Kingambit', 'Sinistcha'] } }, { statSystem: mine.system })
     .state;
 
 const pass: JointAction = [{ kind: 'pass' }, { kind: 'pass' }];
@@ -66,8 +67,47 @@ describe('random mode (a real game)', () => {
     }
   });
 
+  it('uses the Champions rules: awake by the third attempt, full paralysis 1/8', () => {
+    setActiveRegulation(latestRegulation('champions'));
+    try {
+      const wokeAt = new Set<number>();
+      for (let seed = 1; seed < 60; seed++) {
+        const rng = seeded(seed);
+        let s = board();
+        s.sides[0].team[0].status = 'slp';
+        const attack: JointAction = [{ kind: 'move', move: 'Heat Wave' }, { kind: 'pass' }];
+        for (let t = 1; t <= 3; t++) {
+          const log: string[] = [];
+          s = resolveTurn(s, [attack, pass], { replace: 'none', rng, log });
+          if (log.some((l) => l.includes('woke up'))) {
+            wokeAt.add(t);
+            break;
+          }
+        }
+      }
+      expect([...wokeAt].sort()).toEqual([2, 3]);
+
+      const rng = seeded(9);
+      let stuck = 0;
+      const N = 800;
+      for (let i = 0; i < N; i++) {
+        const s = board();
+        s.sides[0].team[0].status = 'par';
+        const log: string[] = [];
+        resolveTurn(s, [[{ kind: 'move', move: 'Heat Wave' }, { kind: 'pass' }], pass], { replace: 'none', rng, log });
+        if (log.some((l) => l.includes('fully paralyzed'))) stuck++;
+      }
+      expect(stuck / N).toBeGreaterThan(0.08);
+      expect(stuck / N).toBeLessThan(0.17);
+    } finally {
+      setActiveRegulation(undefined);
+    }
+  });
+
   it('is the default in a game against the engine', () => {
     const g = new Game(readFileSync('examples/champions-team.txt', 'utf8'), readFileSync('examples/champions-opp-sheet.txt', 'utf8'), { depth: 1 }, seeded(5));
     expect(g.settings.random).toBe(true);
+    expect(g.regulation?.mechanics).toBe('champions');
+    setActiveRegulation(undefined);
   });
 });

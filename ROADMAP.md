@@ -50,6 +50,12 @@ It knows everything about my team and only the open team sheet (species, ability
 - [x] Team preview: lead mix from a 15 × 15 lead game, back line from one-on-one matchups (`--preview`).
 - [ ] Team preview: search the back line together with the leads instead of the matchup heuristic.
 
+### M5b: Regulations
+- [x] Regulation files generated from Pokémon Showdown (`npm run sync:regulation`), Champions Reg M-D included.
+- [x] Champions move changes, status rules (paralysis 1/8, sleep and freeze of at most 3 turns) and legality checks.
+- [ ] Model the Champions changes that are code (Fake Out, Encore, Disable, some abilities).
+- [ ] Scheduled CI job that runs the sync and opens a PR when Showdown's data changes.
+
 ### M6: Interfaces
 - [x] CLI: `vgc-engine --team my.txt --opp opp.txt --state state.json`.
 - [x] Turn walkthrough of the recommended play (order, damage ranges, KO chances, end-of-turn HP).
@@ -67,6 +73,7 @@ src/
   battle/    board state, actions, turn order, turn resolution
   eval/      board evaluation
   search/    payoff matrix, Nash / maximin solvers, recommendation
+  regulation/ Showdown data parser, regulation files, Champions mechanics, legality
   cli.ts     command-line entry point
 ```
 

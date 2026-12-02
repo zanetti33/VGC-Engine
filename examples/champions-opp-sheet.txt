@@ -3,7 +3,7 @@ Ability: Intimidate
 Careful Nature
 - Fake Out
 - Flare Blitz
-- Knock Off
+- Throat Chop
 - Parting Shot
 
 Garchomp @ Choice Scarf
@@ -38,10 +38,10 @@ Adamant Nature
 - Iron Head
 - Protect
 
-Amoonguss @ Rocky Helmet
-Ability: Regenerator
-Bold Nature
-- Spore
+Sinistcha @ Rocky Helmet
+Ability: Hospitality
+Relaxed Nature
+- Matcha Gotcha
 - Rage Powder
-- Pollen Puff
+- Trick Room
 - Protect

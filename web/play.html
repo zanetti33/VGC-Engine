@@ -392,7 +392,7 @@ function bindBattle() {
 
 function render() {
   const app = $('#app');
-  $('#turnInfo').textContent = view.turn ? `Turno ${view.turn}` : '';
+  $('#turnInfo').textContent = [view.regulation, view.turn ? `Turno ${view.turn}` : ''].filter(Boolean).join(' · ');
   $('#undoBtn').disabled = !view.canUndo;
   if (view.phase === 'preview') { app.innerHTML = renderPreview(); bindPreview(); }
   else { app.innerHTML = renderBattle(); bindBattle(); }

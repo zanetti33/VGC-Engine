@@ -10,10 +10,10 @@ const opp = applyStatSystem(parseTeamRaw(readFileSync('examples/champions-opp-sh
 describe('team preview', () => {
   it('scores one-on-one matchups from both sides', () => {
     const zard = mine.find((m) => m.species === 'Charizard')!;
-    const goose = opp.find((m) => m.species === 'Amoonguss')!;
+    const tea = opp.find((m) => m.species === 'Sinistcha')!;
     const chomp = opp.find((m) => m.species === 'Garchomp')!;
-    expect(matchupScore(zard, goose, 'sp')).toBeGreaterThan(0);
-    expect(matchupScore(zard, goose, 'sp')).toBeGreaterThan(matchupScore(zard, chomp, 'sp'));
+    expect(matchupScore(zard, tea, 'sp')).toBeGreaterThan(0);
+    expect(matchupScore(zard, tea, 'sp')).toBeGreaterThan(matchupScore(zard, chomp, 'sp'));
   });
 
   it('picks 4 distinct Pokémon and a lead mix that sums to 1', () => {

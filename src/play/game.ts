@@ -14,6 +14,7 @@ import { effectiveSpeed, resolveTurn } from '../battle/turn.js';
 import { dex, moveInfo } from '../data.js';
 import { applyStatSystem, type StatSystem } from '../format.js';
 import { parseTeamRaw } from '../parse/index.js';
+import { latestRegulation, setActiveRegulation, type Regulation } from '../regulation/index.js';
 import { recommendPreview, type PreviewRecommendation } from '../search/preview.js';
 import { recommend, recommendReplacement, type Recommendation } from '../search/recommend.js';
 import type { TeamMember } from '../types.js';
@@ -96,6 +97,8 @@ export class Game {
   readonly myTeam: TeamMember[];
   readonly oppTeam: TeamMember[];
   readonly system: StatSystem;
+  /** Regulation the game is played under (the latest Champions one for Stat Point teams). */
+  readonly regulation?: Regulation;
   settings: GameSettings;
   phase: Phase = 'preview';
   state?: BattleState;
@@ -112,6 +115,9 @@ export class Game {
     this.system = mine.system;
     this.myTeam = mine.team;
     this.oppTeam = applyStatSystem(parseTeamRaw(oppText), this.system).team;
+    // Same rule as the CLI's --reg auto: Stat Point teams play under the latest Champions regulation.
+    this.regulation = this.system === 'sp' ? latestRegulation('champions') : undefined;
+    setActiveRegulation(this.regulation);
     if (this.myTeam.length < 2 || this.oppTeam.length < 2) throw new Error('Each team needs at least 2 Pokémon');
     this.settings = { depth: 2, botStyle: 'mix', random: true, ...settings };
   }
@@ -343,6 +349,7 @@ export class Game {
     const base = {
       phase: this.phase,
       system: this.system,
+      regulation: this.regulation?.name,
       settings: this.settings,
       myTeam: sheet(this.myTeam, true),
       oppTeam: sheet(this.oppTeam, false),
