@@ -12,7 +12,7 @@ import { Game } from '../src/play/game.js';
 
 Game.findRegulation = (system) => (system === 'sp' ? (championsRegulation as unknown as Regulation) : undefined);
 
-const routes = createRoutes({ myTeam, oppTeam, settings: { depth: 2, botStyle: 'mix', random: true } });
+const routes = createRoutes({ myTeam, oppTeam, settings: { depth: 2, botStyle: 'best', random: true } });
 
 self.onmessage = (e: MessageEvent<{ id: number; path: string; body?: Record<string, unknown> }>) => {
   const { id, path, body } = e.data;

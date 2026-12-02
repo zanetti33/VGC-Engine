@@ -94,6 +94,7 @@ let choice = [null, null];
 let toggles = [{ mega: false, tera: false }, { mega: false, tera: false }];
 let previewPick = [];
 let hintHtml = '';
+let replaceHint = null;
 let errMsg = '';
 
 const $ = (s) => document.querySelector(s);
@@ -358,6 +359,8 @@ function renderBattle() {
       <p>La mossa di <b>${esc(pv.name)}</b> ha avuto effetto: chi entra al suo posto? Gli attacchi che arrivano dopo colpiscono lui.</p>
       <div class="row">${bench.map((p) => `<div class="mon pick" data-pivot="${p.index}">
         <div class="name">${esc(p.name)} ${p.types.map(typeTag).join(' ')}</div><div class="sub">${p.hpPct}% PS${p.status ? ' · ' + STATUS[p.status] : ''}</div></div>`).join('')}</div>
+      <div class="row" style="margin-top:8px"><button id="pivotHintBtn">Suggerimento</button></div>
+      ${hintHtml}
       <div class="err">${esc(errMsg)}</div></div>`;
   } else if (view.phase === 'replace') {
     const r = view.replace;
@@ -367,7 +370,11 @@ function renderBattle() {
       <div class="row">${bench.map((p) => `<div class="mon pick ${previewPick.includes(p.index) ? 'chosen' : ''}" data-rep="${p.index}">
         ${previewPick.includes(p.index) ? `<span class="badge">${previewPick.indexOf(p.index) + 1}</span>` : ''}
         <div class="name">${esc(p.name)} ${p.types.map(typeTag).join(' ')}</div><div class="sub">${p.hpPct}% PS</div></div>`).join('')}</div>
-      <button class="primary" id="replaceBtn" style="margin-top:8px" ${previewPick.length === r.count ? '' : 'disabled'}>Conferma</button>
+      <div class="row" style="margin-top:8px">
+        <button class="primary" id="replaceBtn" ${previewPick.length === r.count ? '' : 'disabled'}>Conferma</button>
+        <button id="replaceHintBtn">Suggerimento</button>
+      </div>
+      ${hintHtml}
       <div class="err">${esc(errMsg)}</div></div>`;
   } else if (view.phase === 'over') {
     const msg = view.winner === 'me' ? 'Hai vinto! 🎉' : view.winner === 'bot' ? 'Ha vinto il bot.' : 'Pareggio.';
@@ -413,6 +420,27 @@ function bindBattle() {
   });
   if ($('#confirmBtn')) $('#confirmBtn').onclick = () => act('/api/turn', { choice: choice.map((c) => c ?? 0) });
   document.querySelectorAll('[data-pivot]').forEach((el) => el.onclick = () => act('/api/pivot', { choice: Number(el.dataset.pivot) }, 'Il turno continua…'));
+  document.querySelectorAll('[data-usehint]').forEach((el) => el.onclick = () => {
+    if (replaceHint) previewPick = [...replaceHint.plays[Number(el.dataset.usehint)].choice];
+    render();
+  });
+  if ($('#pivotHintBtn')) $('#pivotHintBtn').onclick = async () => {
+    try {
+      const h = await api('/api/pivot-hint', undefined, 'Il motore valuta chi far entrare…');
+      hintHtml = `<div class="hint"><b>Il motore farebbe entrare</b>:<br>${h.map((o, i) =>
+        `${i === 0 ? '<b>' : ''}${esc(o.name)}${i === 0 ? '</b>' : ''} <span class="muted">(valore ${o.value.toFixed(2)})</span>`).join('<br>')}</div>`;
+      render();
+    } catch (e) { errMsg = e.message; render(); }
+  };
+  if ($('#replaceHintBtn')) $('#replaceHintBtn').onclick = async () => {
+    try {
+      const h = await api('/api/replace-hint', undefined, 'Il motore valuta i sostituti…');
+      hintHtml = `<div class="hint"><b>Il motore manderebbe in campo</b> (valore posizione ${h.value.toFixed(2)}):<br>${h.plays.slice(0, 3).map((p, i) =>
+        `${Math.round(p.probability * 100)}% · ${esc(p.text)} <span class="muted">(ev ${p.expected.toFixed(2)}, peggiore ${p.worstCase.toFixed(2)})</span> <button data-usehint="${i}" style="padding:2px 8px;font-size:12px">Usa</button>`).join('<br>')}</div>`;
+      replaceHint = h;
+      render();
+    } catch (e) { errMsg = e.message; render(); }
+  };
   if ($('#replaceBtn')) $('#replaceBtn').onclick = async () => { const c = previewPick; previewPick = []; await act('/api/replace', { choice: c }, 'Il bot sceglie il sostituto…'); };
   if ($('#againBtn')) $('#againBtn').onclick = newGame;
   if ($('#hintBtn')) $('#hintBtn').onclick = async () => {

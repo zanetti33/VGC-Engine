@@ -1,7 +1,10 @@
 /**
  * Local web interface to play against the engine.
  *
- *   npm run play -- [my-team] [opp-sheet] [--port 3000] [--depth 2] [--best] [--no-luck]
+ *   npm run play -- [my-team] [opp-sheet] [--port 3000] [--depth 2] [--mix] [--no-luck]
+ *
+ * The bot always plays its best move unless --mix asks it to sample from its mixed strategy
+ * (--best is still accepted and is the default).
  *
  * Then open http://localhost:3000. Plain node:http, no extra dependencies.
  */
@@ -30,14 +33,15 @@ const takeFlag = (name: string) => {
   if (i >= 0) args.splice(i, 1);
   return i >= 0;
 };
-const best = takeFlag('--best');
+takeFlag('--best');
+const mix = takeFlag('--mix');
 const noLuck = takeFlag('--no-luck');
 const [teamFile = join(root, 'examples/champions-team.txt'), oppFile = join(root, 'examples/champions-opp-sheet.txt')] = args;
 
 const defaults: Defaults = {
   myTeam: readFileSync(teamFile, 'utf8'),
   oppTeam: readFileSync(oppFile, 'utf8'),
-  settings: { depth, botStyle: best ? 'best' : 'mix', random: !noLuck } satisfies GameSettings,
+  settings: { depth, botStyle: mix ? 'mix' : 'best', random: !noLuck } satisfies GameSettings,
 };
 
 const routes = createRoutes(defaults);

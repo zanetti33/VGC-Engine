@@ -107,7 +107,9 @@ Open http://localhost:3000. You play your full team, the engine plays the open t
 
 The bot never needs your choice, so it works out its move (or replacement) while you are still choosing.
 
-"Annulla" undoes the last turn or replacement. Bot depth (1-3) and style (mixed strategy or always its top play, `--best`) can be changed before the game, and you can paste other teams (Showdown export or CSV). The bot's team can be an open team sheet (its EVs are then guessed) or full sets with EVs / Stat Points: the engine plays with them, while the page only shows you the open sheet, and the "Suggerimento" hint is searched with the spreads guessed from the open sheet so it does not give them away.
+Every decision goes through the engine's search, for the bot and for the "Suggerimento" button alike: which 4 to bring and who leads, moves and targets, who comes in after a knockout, and who comes in with a pivot move (searched from the board at the moment the move takes effect). The suggestions only use the bot's open team sheet.
+
+"Annulla" undoes the last turn or replacement. Bot depth (1-3) and style (always its top play, the default, or sampling from its mixed strategy, `--mix`) can be changed before the game, and you can paste other teams (Showdown export or CSV). The bot's team can be an open team sheet (its EVs are then guessed) or full sets with EVs / Stat Points: the engine plays with them, while the page only shows you the open sheet, and the "Suggerimento" hint is searched with the spreads guessed from the open sheet so it does not give them away.
 
 Turns are played like a real game: every chance is rolled (one of the 16 damage rolls, accuracy, critical hits, secondary effects such as burns or stat drops, flinch, full paralysis, sleep lasting 1-3 turns, thawing, Protect chains and Speed ties). Untick "Casualità come in gara" (or pass `--no-luck`) to resolve turns in expectation instead, like the search does. The engine still plans with the expected-value simulation; `resolveTurn(state, actions, { rng })` is the random version.
 
