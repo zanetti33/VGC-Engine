@@ -1,0 +1,58 @@
+name: Bug nel simulatore
+description: Qualcosa non funziona come dovrebbe (danni sbagliati, mossa ignorata, interfaccia bloccata...)
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Grazie per il test! Più dettagli metti, più è facile riprodurre il problema.
+  - type: textarea
+    id: what
+    attributes:
+      label: Cosa è successo
+      description: Descrivi il problema in poche righe.
+    validations:
+      required: true
+  - type: textarea
+    id: turn
+    attributes:
+      label: Turno e situazione in campo
+      description: Numero del turno, Pokémon in campo da entrambi i lati, HP, meteo/campo/Tailwind/Trick Room, e le mosse scelte da te e dal bot.
+      placeholder: |
+        Turno 3. Io: Incineroar (60%) + Flutter Mane. Bot: Tornadus + Chi-Yu, Tailwind attivo.
+        Io: Fake Out su Chi-Yu, Moonblast su Tornadus. Bot: ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Cosa ti aspettavi
+      placeholder: Es. Moonblast avrebbe dovuto fare 45-53% secondo il calc di Showdown.
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Cosa è successo invece
+      placeholder: Es. Ha fatto 90% oppure il bot ha agito prima nonostante Trick Room.
+    validations:
+      required: true
+  - type: textarea
+    id: team
+    attributes:
+      label: Team (paste Showdown)
+      description: Il tuo team in formato Showdown export. Se il problema riguarda il team del bot, incolla anche quello se lo vedi.
+      render: text
+  - type: textarea
+    id: log
+    attributes:
+      label: Log della partita
+      description: Se puoi, copia il log dei turni dall'interfaccia.
+      render: text
+  - type: input
+    id: where
+    attributes:
+      label: Dove
+      description: Browser e dispositivo, oppure CLI.
+      placeholder: Chrome su Android, Safari su iPhone, CLI...
