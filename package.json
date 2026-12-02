@@ -7,11 +7,12 @@
   "scripts": {
     "build": "tsc",
     "test": "vitest run",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p web",
     "cli": "tsx src/cli.ts",
     "selfplay": "tsx scripts/selfplay.ts",
     "play": "tsx src/play/server.ts",
-    "sync:regulation": "tsx scripts/sync-regulation.ts"
+    "sync:regulation": "tsx scripts/sync-regulation.ts",
+    "build:web": "tsx scripts/build-web.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {
@@ -20,6 +21,7 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"

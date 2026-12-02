@@ -108,6 +108,10 @@ Open http://localhost:3000. You play your full team, the engine plays the open t
 
 Turns are played like a real game: every chance is rolled (one of the 16 damage rolls, accuracy, critical hits, secondary effects such as burns or stat drops, flinch, full paralysis, sleep lasting 1-3 turns, thawing, Protect chains and Speed ties). Untick "Casualità come in gara" (or pass `--no-luck`) to resolve turns in expectation instead, like the search does. The engine still plans with the expected-value simulation; `resolveTurn(state, actions, { rng })` is the random version.
 
+#### Online version (GitHub Pages)
+
+The same interface also runs with no server: `npm run build:web` bundles the engine into a Web Worker (`web/worker.ts`, built by `scripts/build-web.ts` with esbuild) and writes a static site to `dist-web/`. The page answers the same API calls in the browser, so nothing changes in how it plays. The `Deploy play interface to GitHub Pages` workflow publishes it on every push to `main` (the repository's Pages source must be set to "GitHub Actions"). The online version starts from the example Champions teams under the latest Champions regulation; paste other teams from the page. A game lives in the browser tab, so reloading the page starts over.
+
 ### Team preview (`--preview`)
 
 Before the game, with only the two team sheets:

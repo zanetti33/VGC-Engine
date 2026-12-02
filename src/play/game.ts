@@ -94,6 +94,13 @@ interface Snapshot {
 }
 
 export class Game {
+  /**
+   * Where the regulation comes from: the latest saved Champions one for Stat Point teams (same rule
+   * as the CLI's --reg auto). The browser build replaces this, since it cannot read data/ from disk.
+   */
+  static findRegulation: (system: StatSystem) => Regulation | undefined = (system) =>
+    system === 'sp' ? latestRegulation('champions') : undefined;
+
   readonly myTeam: TeamMember[];
   readonly oppTeam: TeamMember[];
   readonly system: StatSystem;
@@ -115,8 +122,7 @@ export class Game {
     this.system = mine.system;
     this.myTeam = mine.team;
     this.oppTeam = applyStatSystem(parseTeamRaw(oppText), this.system).team;
-    // Same rule as the CLI's --reg auto: Stat Point teams play under the latest Champions regulation.
-    this.regulation = this.system === 'sp' ? latestRegulation('champions') : undefined;
+    this.regulation = Game.findRegulation(this.system);
     setActiveRegulation(this.regulation);
     if (this.myTeam.length < 2 || this.oppTeam.length < 2) throw new Error('Each team needs at least 2 Pokémon');
     this.settings = { depth: 2, botStyle: 'mix', random: true, ...settings };
