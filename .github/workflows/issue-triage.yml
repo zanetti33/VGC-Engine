@@ -9,6 +9,12 @@ name: Issue triage
 #   - Repo variable TRIAGE_ALLOWED_USERS: comma separated GitHub logins of the
 #     testers, e.g. "mario,luigi". The repo owner and collaborators are always allowed.
 #     Issues from anyone else are ignored, because the repo is public.
+#   - Settings > Actions > General > Workflow permissions:
+#     tick "Allow GitHub Actions to create and approve pull requests".
+#
+# Testers have no write access, so the action runs with the workflow's
+# GITHUB_TOKEN (the Claude app token exchange requires write access) and
+# allowed_non_write_users lets their issues through.
 
 on:
   issues:
@@ -56,6 +62,8 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          allowed_non_write_users: ${{ vars.TRIAGE_ALLOWED_USERS }}
           claude_args: >-
             --max-turns 80
             --allowedTools "Read,Edit,Write,Glob,Grep,Bash(gh issue view:*),Bash(gh issue edit:*),Bash(gh issue comment:*),Bash(gh issue list:*),Bash(gh pr list:*),Bash(gh pr create:*),Bash(gh search:*),Bash(git status:*),Bash(git diff:*),Bash(git log:*),Bash(git checkout:*),Bash(git switch:*),Bash(git add:*),Bash(git commit:*),Bash(git push:*),Bash(npm test:*),Bash(npm run typecheck:*),Bash(npm run build:web:*),Bash(npx vitest:*),Bash(npm run cli:*)"
