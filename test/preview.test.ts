@@ -23,5 +23,6 @@ describe('team preview', () => {
     expect(pv.leads).toHaveLength(15);
     expect(pv.leads.reduce((a, l) => a + l.probability, 0)).toBeCloseTo(1);
     expect(pv.opponentLeads.reduce((a, l) => a + l.probability, 0)).toBeCloseTo(1);
-  });
+    // 15 x 15 lead matchups, each searched: about 5 s on a CI runner, so the default 5 s is too tight.
+  }, 30_000);
 });
