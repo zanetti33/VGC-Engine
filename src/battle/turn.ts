@@ -410,7 +410,7 @@ function before(s: BattleState, a: Mover, b: Mover): boolean {
   return a.side > b.side;
 }
 
-function switchOut(s: BattleState, side: SideID, slot: SlotID, to: number) {
+export function switchOut(s: BattleState, side: SideID, slot: SlotID, to: number) {
   const sd = s.sides[side];
   const idx = sd.active[slot];
   if (idx !== null) {

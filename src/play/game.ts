@@ -18,6 +18,7 @@ import { latestRegulation, setActiveRegulation, type Regulation } from '../regul
 import { recommendPreview, type PreviewRecommendation } from '../search/preview.js';
 import { recommend, recommendReplacement, type Recommendation } from '../search/recommend.js';
 import { inferSpreads } from '../infer/spreads.js';
+import { recommendPivot, type PivotOption } from '../search/pivot.js';
 import type { Spread } from '../types.js';
 import type { TeamMember } from '../types.js';
 
@@ -61,6 +62,12 @@ export interface SlotOption {
   mega?: boolean;
 }
 
+/** The engine's advice on who to send in after a knockout (team indexes in slot order). */
+export interface ReplaceHint {
+  value: number;
+  plays: { choice: number[]; text: string; probability: number; expected: number; worstCase: number }[];
+}
+
 /** Random source, injectable for tests. */
 export type Rng = () => number;
 
@@ -82,13 +89,9 @@ class PivotQuestion {
   constructor(
     readonly slot: SlotID,
     readonly bench: number[],
+    /** The board at that moment of the turn. */
+    readonly state: BattleState,
   ) {}
-}
-
-/** The engine's pivot replacement when its planned one is no longer available: the healthiest. */
-function greedyPick(s: BattleState, side: SideID, bench: number[]): number {
-  const t = s.sides[side].team;
-  return [...bench].sort((a, b) => t[b].hp / t[b].stats.hp - t[a].hp / t[a].stats.hp)[0];
 }
 
 /** Turn the expected-value result into a concrete board: a Pokémon either fainted or did not. */
@@ -144,8 +147,11 @@ export class Game {
     theirs: JointAction;
     draws: number[];
     answers: number[];
-    ask?: { slot: SlotID; bench: number[]; log: string[]; name: string };
+    /** The engine's own pivot switch-ins this turn, in order (kept so replays are identical). */
+    botAnswers: number[];
+    ask?: { slot: SlotID; bench: number[]; log: string[]; name: string; state: BattleState; hint?: PivotOption[] };
   };
+  private replaceHintCache?: { state: BattleState; value: ReplaceHint };
   /** The engine's replacement after a knockout, worked out ahead (see prepare()). */
   private botReplace?: number[];
 
@@ -179,7 +185,9 @@ export class Game {
 
   /** The engine's own advice for the person's team preview. */
   previewAdvice(): PreviewRecommendation {
-    this.previewHint ??= recommendPreview(this.myTeam, this.oppTeam, { statSystem: this.system });
+    // Only the open sheet: the bot's EVs / Stat Points, if given, stay hidden from the player.
+    const openSheet = this.oppTeam.map((m) => ({ ...m, evs: undefined, ivs: undefined, statPoints: undefined }));
+    this.previewHint ??= recommendPreview(this.myTeam, openSheet, { statSystem: this.system });
     return this.previewHint;
   }
 
@@ -274,6 +282,35 @@ export class Game {
     return { value: r.value, plays: r.plays.map((p) => ({ text: p.text, probability: p.probability, expected: p.expected, worstCase: p.worstCase })) };
   }
 
+  /**
+   * Who to send in after a knockout: the engine's advice for the player, searched like its own
+   * replacements but with the bot's spreads guessed from the open sheet only.
+   */
+  replaceHint(): ReplaceHint {
+    if (this.phase !== 'replace') throw new Error('No replacement to advise on');
+    const s = this.state!;
+    if (this.replaceHintCache?.state !== s) {
+      const r = recommendReplacement(s, { ...this.options(), opponentSpreads: this.playerView ?? this.built!.opponentSpreads, depth: 1 });
+      const plays = r.mine
+        .slice(0, 5)
+        .map((p) => ({ choice: p.choice, text: p.text, probability: p.probability, expected: p.expected, worstCase: p.worstCase }));
+      this.replaceHintCache = { state: s, value: { value: r.value, plays } };
+    }
+    return this.replaceHintCache.value;
+  }
+
+  /** Who to bring in with the player's pivot move, searched from the board at that moment of the turn. */
+  pivotHint(): PivotOption[] {
+    const ask = this.pending?.ask;
+    if (this.phase !== 'pivot' || !ask) throw new Error('No pivot replacement to advise on');
+    ask.hint ??= recommendPivot(ask.state, 0, ask.slot, ask.bench, {
+      ...this.options(),
+      opponentSpreads: this.playerView ?? this.built!.opponentSpreads,
+      depth: 1,
+    });
+    return ask.hint;
+  }
+
   private snapshot() {
     this.undoStack.push({ state: cloneState(this.state!), phase: this.phase, history: [...this.history] });
     if (this.undoStack.length > 30) this.undoStack.shift();
@@ -337,7 +374,9 @@ export class Game {
     const rec = this.recommendation();
     const pick = this.settings.botStyle === 'best' ? rec.opponent[0] : sample(rec.opponent, this.rng);
     this.snapshot();
-    this.pending = { mine, theirs: pick.action, draws: [], answers: [] };
+    // Pivot switch-ins are decided when the move takes effect, by both players.
+    const theirs = pick.action.map((a) => (a.kind === 'move' && a.switchTo !== undefined ? { ...a, switchTo: undefined } : a)) as JointAction;
+    this.pending = { mine, theirs, draws: [], answers: [], botAnswers: [] };
     return this.resolvePending();
   }
 
@@ -367,10 +406,19 @@ export class Game {
     };
     let asked = 0;
     const log: string[] = [];
+    let botAsked = 0;
     const choosePivot: PivotChooser = (st, side, slot, bench) => {
-      if (side === 1) return greedyPick(st, 1, bench);
+      if (side === 1) {
+        // The engine decides its own switch-in when the move takes effect, with a search from the
+        // board at that moment (kept for replays of the same turn).
+        if (botAsked < pend.botAnswers.length) return pend.botAnswers[botAsked++];
+        const best = recommendPivot(st, 1, slot, bench, { ...this.options(), depth: 1 })[0].to;
+        pend.botAnswers.push(best);
+        botAsked++;
+        return best;
+      }
       if (asked < pend.answers.length) return pend.answers[asked++];
-      throw new PivotQuestion(slot, bench);
+      throw new PivotQuestion(slot, bench, cloneState(st));
     };
     let next: BattleState;
     try {
@@ -378,7 +426,7 @@ export class Game {
     } catch (e) {
       if (!(e instanceof PivotQuestion)) throw e;
       const who = activePokemon(s, 0, e.slot);
-      pend.ask = { slot: e.slot, bench: e.bench, log, name: who ? nameOf(who.set) : '' };
+      pend.ask = { slot: e.slot, bench: e.bench, log, name: who ? nameOf(who.set) : '', state: e.state };
       this.phase = 'pivot';
       return undefined;
     }

@@ -34,6 +34,8 @@ export function createRoutes(defaults: Defaults): Routes {
       return game.view();
     },
     'GET /api/hint': () => game.hint(),
+    'GET /api/replace-hint': () => game.replaceHint(),
+    'GET /api/pivot-hint': () => game.pivotHint(),
     'POST /api/turn': (b) => {
       game.playTurn(b.choice as [number, number]);
       return game.view();
