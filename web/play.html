@@ -100,9 +100,31 @@ const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const typeTag = (t) => `<span class="tag" style="background:${TYPE_COLORS[t] || '#888'}">${esc(t)}</span>`;
 
+// Static build (GitHub Pages): the engine runs in a Web Worker in this tab instead of on a server.
+let worker = null;
+let nextId = 0;
+const pending = new Map();
+function workerCall(path, body) {
+  if (!worker) {
+    worker = new Worker('worker.js');
+    worker.onmessage = (e) => {
+      const p = pending.get(e.data.id);
+      pending.delete(e.data.id);
+      if (p) e.data.ok ? p.resolve(e.data.data) : p.reject(new Error(e.data.error));
+    };
+    worker.onerror = (e) => { for (const p of pending.values()) p.reject(new Error(e.message || 'Errore del motore')); pending.clear(); };
+  }
+  return new Promise((resolve, reject) => {
+    const id = ++nextId;
+    pending.set(id, { resolve, reject });
+    worker.postMessage({ id, path, body });
+  });
+}
+
 async function api(path, body, busyText) {
   const slow = setTimeout(() => { $('#busyText').textContent = busyText || 'Il bot sta pensando…'; $('#busy').classList.add('on'); }, 150);
   try {
+    if (window.VGC_STATIC) return await workerCall(path, body);
     const res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
     const data = await res.json();
     if (!res.ok) throw new Error(data.error || res.statusText);
@@ -408,7 +430,7 @@ $('#newBtn').onclick = newGame;
 $('#undoBtn').onclick = () => { previewPick = []; act('/api/undo', {}, 'Annullo…'); };
 
 (async () => {
-  const d = await api('/api/defaults');
+  const d = await api('/api/defaults', undefined, 'Caricamento del motore…');
   teamTexts = { myTeam: d.myTeam, oppTeam: d.oppTeam };
   view = await api('/api/state');
   render();
