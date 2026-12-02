@@ -1,0 +1,47 @@
+Charizard @ Charizardite Y
+Ability: Blaze
+Calm Nature
+- Weather Ball
+- Heat Wave
+- Solar Beam
+- Protect
+
+Garchomp @ Life Orb
+Ability: Rough Skin
+Adamant Nature
+- Dragon Claw
+- Rock Slide
+- Stomping Tantrum
+- Protect
+
+Kingambit @ Chople Berry
+Ability: Defiant
+Adamant Nature
+- Kowtow Cleave
+- Sucker Punch
+- Iron Head
+- Protect
+
+Whimsicott @ Focus Sash
+Ability: Prankster
+Timid Nature
+- Protect
+- Moonblast
+- Encore
+- Tailwind
+
+Sneasler @ White Herb
+Ability: Unburden
+Jolly Nature
+- Close Combat
+- Dire Claw
+- Fake Out
+- Protect
+
+Basculegion @ Mystic Water
+Ability: Adaptability
+Adamant Nature
+- Wave Crash
+- Last Respects
+- Aqua Jet
+- Protect

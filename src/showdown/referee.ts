@@ -1,6 +1,7 @@
 import ps from 'pokemon-showdown';
 import type { Action, JointAction } from '../battle/actions.js';
 import { buildBoard } from '../battle/setup.js';
+import { cloneState } from '../battle/state.js';
 import { loseItem, type BattlePokemon, type BattleState, type SideID, type SlotID, type Status, type Terrain, type Weather } from '../battle/state.js';
 import { megaEvolve } from '../battle/turn.js';
 import { dex, megaForme } from '../data.js';
@@ -14,7 +15,7 @@ import type { StatsTable, TeamMember } from '../types.js';
  */
 
 // The package is CommonJS: take the classes from its default export.
-const { Battle, Dex: PSDex } = ps;
+const { Battle, Dex: PSDex, PRNG } = ps;
 type PSBattle = InstanceType<typeof Battle>;
 // Showdown's runtime objects (typed loosely: only a few fields are read).
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -78,14 +79,18 @@ export class ShowdownBattle {
   /** Pivot replacements the engine planned with its last moves (side, slot) -> team index. */
   private plannedPivots = new Map<string, number>();
 
-  /** `teams` are the Pokémon each side brought, leads first (complete sets, see completeTeam). */
-  constructor(teams: [TeamMember[], TeamMember[]], system: StatSystem, seed: number) {
+  private constructor(battle: PSBattle, state: BattleState) {
+    this.battle = battle;
+    this.state = state;
+  }
+
+  /** A new battle. `teams` are the Pokémon each side brought, leads first (complete sets, see completeTeam). */
+  static create(teams: [TeamMember[], TeamMember[]], system: StatSystem, seed: number): ShowdownBattle {
     const formatid = system === 'sp' ? 'gen9championsdoublescustomgame' : 'gen9doublescustomgame';
-    const s = seed >>> 0;
-    this.battle = new Battle({ formatid, seed: [s & 0xffff, (s >>> 16) & 0xffff, 0x1234, 0x5678].join(',') as never });
-    this.battle.setPlayer('p1', { name: 'A', team: teams[0].map((m) => toShowdownSet(m, system)) as never });
-    this.battle.setPlayer('p2', { name: 'B', team: teams[1].map((m) => toShowdownSet(m, system)) as never });
-    this.state = buildBoard(
+    const battle = new Battle({ formatid, seed: ShowdownBattle.seed(seed) as never });
+    battle.setPlayer('p1', { name: 'A', team: teams[0].map((m) => toShowdownSet(m, system)) as never });
+    battle.setPlayer('p2', { name: 'B', team: teams[1].map((m) => toShowdownSet(m, system)) as never });
+    const state = buildBoard(
       teams[0],
       teams[1],
       {
@@ -95,13 +100,34 @@ export class ShowdownBattle {
       },
       { statSystem: system },
     ).state;
+    const game = new ShowdownBattle(battle, state);
     // Team preview: keep the order given (leads first).
-    if (this.side(0).requestState === 'teampreview') {
-      const order = teams[0].map((_, i) => i + 1).join('');
-      this.battle.choose('p1', `team ${order}`);
-      this.battle.choose('p2', `team ${teams[1].map((_, i) => i + 1).join('')}`);
+    if (game.side(0).requestState === 'teampreview') {
+      battle.choose('p1', `team ${teams[0].map((_, i) => i + 1).join('')}`);
+      battle.choose('p2', `team ${teams[1].map((_, i) => i + 1).join('')}`);
     }
-    this.sync();
+    game.sync();
+    return game;
+  }
+
+  private static seed(n: number): string {
+    const s = n >>> 0;
+    return [s & 0xffff, (s >>> 16) & 0xffff, 0x1234, 0x5678].join(',');
+  }
+
+  /** A saved copy of the battle (see restore). */
+  snapshot(): string {
+    return JSON.stringify(this.battle.toJSON());
+  }
+
+  /**
+   * An independent copy from a snapshot, with a fresh random seed: a search must not know the
+   * real battle's upcoming random numbers.
+   */
+  static restore(snapshot: string, state: BattleState, seed: number): ShowdownBattle {
+    const battle = Battle.fromJSON(snapshot) as PSBattle;
+    battle.prng = new PRNG(ShowdownBattle.seed(seed) as never);
+    return new ShowdownBattle(battle, cloneState(state));
   }
 
   private side(side: SideID): PSSide {

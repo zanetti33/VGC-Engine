@@ -3,6 +3,10 @@
  *
  *   npm run arena -- --a "depth=2" --b "depth=2,chance=6" --games 40
  *   npm run arena -- --a "depth=1" --b "depth=2" --team1 my.txt --team2 opp.txt --workers 4
+ *   npm run arena -- --a "depth=2" --b "depth=1" --pool examples/teams --games 112 --workers 4
+ *
+ * With --pool, games cycle through every pair of different teams in the folder (plus the two
+ * Champions examples), each pair played twice with the teams swapped between the agents.
  *
  * Games come in pairs with the teams swapped, so a stronger team does not decide the result, and
  * agent A alternates between the two sides. Every game is seeded: the same command gives the same
@@ -12,11 +16,12 @@
  * mechanics and luck); --referee model uses the engine's simplified turn model (faster, approximate).
  */
 import { spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
+import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { parseAgent } from '../src/arena/agents.js';
 import { completeTeam, playGame, type Agent, type GameResult } from '../src/arena/match.js';
-import { applyStatSystem } from '../src/format.js';
+import { applyStatSystem, type StatSystem } from '../src/format.js';
 import { parseTeamRaw } from '../src/parse/index.js';
 import { playShowdownGame } from '../src/showdown/play.js';
 import { latestRegulation, setActiveRegulation } from '../src/regulation/index.js';
@@ -34,42 +39,69 @@ const { values } = parseArgs({
     'max-turns': { type: 'string', default: '40' },
     verbose: { type: 'boolean', default: false },
     referee: { type: 'string', default: 'showdown' },
+    pool: { type: 'string' },
+    stats: { type: 'string', default: 'sp' },
+    only: { type: 'string' },
   },
 });
 
 interface Record {
   game: number;
   aSide: 0 | 1;
-  aTeam: 1 | 2;
+  aTeam: string;
   result: GameResult;
 }
 
+function loadPool(): { files: string[]; pairs: [number, number][] } {
+  if (!values.pool) return { files: [values.team1!, values.team2!], pairs: [[0, 1]] };
+  const files = [
+    'examples/champions-team.txt',
+    'examples/champions-opp-sheet.txt',
+    ...readdirSync(values.pool)
+      .filter((f) => f.endsWith('.txt'))
+      .sort()
+      .map((f) => join(values.pool!, f)),
+  ];
+  const pairs: [number, number][] = [];
+  for (let i = 0; i < files.length; i++) for (let j = i + 1; j < files.length; j++) pairs.push([i, j]);
+  return { files, pairs };
+}
+
 function runShard(shard: number, of: number): Record[] {
-  const t1 = applyStatSystem(parseTeamRaw(readFileSync(values.team1!, 'utf8')));
-  const system = t1.system;
-  const t2 = applyStatSystem(parseTeamRaw(readFileSync(values.team2!, 'utf8')), system);
+  const system = values.stats as StatSystem;
+  const { files, pairs } = loadPool();
   setActiveRegulation(system === 'sp' ? latestRegulation('champions') : undefined);
-  const teams = { 1: completeTeam(t1.team, system), 2: completeTeam(t2.team, system) };
+  const teams = files.map((f) => completeTeam(applyStatSystem(parseTeamRaw(readFileSync(f, 'utf8')), system).team, system));
   const A: Agent = parseAgent(values.a!);
   const B: Agent = parseAgent(values.b!);
   const n = Number(values.games);
   const out: Record[] = [];
   for (let g = shard; g < n; g += of) {
-    // Game pairs swap the teams; agent A alternates sides every pair.
-    const aTeam = (g % 2 === 0 ? 1 : 2) as 1 | 2;
-    const bTeam = (aTeam === 1 ? 2 : 1) as 1 | 2;
-    const aSide = (Math.floor(g / 2) % 2) as 0 | 1;
-    const sides: [1 | 2, 1 | 2] = aSide === 0 ? [aTeam, bTeam] : [bTeam, aTeam];
+    if (values.only !== undefined && g !== Number(values.only)) continue;
+    // Games come in pairs with the teams swapped between the agents; agent A changes side every
+    // time the list of team pairs has been played through.
+    const [t1, t2] = pairs[Math.floor(g / 2) % pairs.length];
+    const aTeam = g % 2 === 0 ? t1 : t2;
+    const bTeam = aTeam === t1 ? t2 : t1;
+    const aSide = (Math.floor(g / (2 * pairs.length)) % 2) as 0 | 1;
+    const sides: [number, number] = aSide === 0 ? [aTeam, bTeam] : [bTeam, aTeam];
     const agents: [Agent, Agent] = aSide === 0 ? [A, B] : [B, A];
     const seed = Number(values.seed) * 100003 + Math.floor(g / 2);
     const play = values.referee === 'model' ? playGame : playShowdownGame;
-    const result = play([teams[sides[0]], teams[sides[1]]], agents, system, seed, {
-      maxTurns: Number(values['max-turns']),
-      teamKeys: [String(sides[0]), String(sides[1])],
-      log: values.verbose ? (l) => console.error(`[g${g}] ${l}`) : undefined,
-    });
-    out.push({ game: g, aSide, aTeam, result });
-    console.error(`game ${g}: ${result.winner === undefined ? 'draw' : result.winner === aSide ? 'A wins' : 'B wins'} in ${result.turns} turns (${result.left.join('-')})`);
+    let result: GameResult;
+    try {
+      result = play([teams[sides[0]], teams[sides[1]]], agents, system, seed, {
+        maxTurns: Number(values['max-turns']),
+        teamKeys: [files[sides[0]], files[sides[1]]],
+        log: values.verbose ? (l) => console.error(`[g${g}] ${l}`) : undefined,
+      });
+    } catch (e) {
+      // A crash in one game must not lose the others: report it and leave the game out.
+      console.error(`game ${g} crashed (${basename(files[sides[0]])} vs ${basename(files[sides[1]])}, seed ${seed}):`, e instanceof Error ? e.stack : e);
+      continue;
+    }
+    out.push({ game: g, aSide, aTeam: basename(files[aTeam]), result });
+    console.error(`game ${g}: ${basename(files[sides[0]])} vs ${basename(files[sides[1]])}: ${result.winner === undefined ? 'draw' : result.winner === aSide ? 'A wins' : 'B wins'} in ${result.turns} turns (${result.left.join('-')})`);
   }
   return out;
 }
@@ -77,13 +109,15 @@ function runShard(shard: number, of: number): Record[] {
 function summarise(records: Record[]) {
   let a = 0;
   let draws = 0;
-  const byTeam: { [k: number]: { a: number; n: number } } = { 1: { a: 0, n: 0 }, 2: { a: 0, n: 0 } };
+  const byTeam = new Map<string, { a: number; n: number }>();
   for (const r of records) {
     const score = r.result.winner === undefined ? 0.5 : r.result.winner === r.aSide ? 1 : 0;
     if (r.result.winner === undefined) draws++;
     a += score;
-    byTeam[r.aTeam].a += score;
-    byTeam[r.aTeam].n++;
+    const t = byTeam.get(r.aTeam) ?? { a: 0, n: 0 };
+    t.a += score;
+    t.n++;
+    byTeam.set(r.aTeam, t);
   }
   const n = records.length;
   const p = a / n;
@@ -93,7 +127,7 @@ function summarise(records: Record[]) {
   console.log(`A = ${values.a}\nB = ${values.b}\nReferee: ${values.referee}`);
   console.log(`Games: ${n}  (draws ${draws}, average ${avgTurns.toFixed(1)} turns)`);
   console.log(`A scores ${(100 * p).toFixed(1)}% ± ${(196 * se).toFixed(1)} (95%)  →  Elo difference ${elo(p).toFixed(0)}`);
-  for (const t of [1, 2]) console.log(`  A with team ${t}: ${byTeam[t].a}/${byTeam[t].n}`);
+  for (const [t, v] of [...byTeam].sort()) console.log(`  A with ${t}: ${v.a}/${v.n}`);
 }
 
 async function main() {

@@ -1,0 +1,47 @@
+Charizard @ Charizardite Y
+Ability: Blaze
+Modest Nature
+- Heat Wave
+- Weather Ball
+- Solar Beam
+- Protect
+
+Aerodactyl @ Aerodactylite
+Ability: Unnerve
+Jolly Nature
+- Rock Slide
+- Dual Wingbeat
+- Tailwind
+- Protect
+
+Garchomp @ Life Orb
+Ability: Rough Skin
+Jolly Nature
+- Earthquake
+- Stomping Tantrum
+- Rock Slide
+- Protect
+
+Farigiraf @ Sitrus Berry
+Ability: Armor Tail
+Modest Nature
+- Psychic
+- Thunderbolt
+- Trick Room
+- Protect
+
+Sylveon @ Fairy Feather
+Ability: Pixilate
+Modest Nature
+- Hyper Voice
+- Hyper Beam
+- Quick Attack
+- Detect
+
+Kingambit @ Focus Sash
+Ability: Defiant
+Adamant Nature
+- Kowtow Cleave
+- Sucker Punch
+- Iron Head
+- Low Kick

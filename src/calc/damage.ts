@@ -144,6 +144,8 @@ export function damage(
     mean: rolls.reduce((a, b) => a + b, 0) / rolls.length,
     description,
   };
+  // Long searches (and long arena runs) would otherwise grow the cache without limit.
+  if (cache.size >= 250_000) cache.clear();
   cache.set(key, out);
   return out;
 }

@@ -1,0 +1,47 @@
+Salamence @ Salamencite
+Ability: Intimidate
+Timid Nature
+- Hyper Voice
+- Protect
+- Draco Meteor
+- Flamethrower
+
+Rotom-Wash @ Sitrus Berry
+Ability: Levitate
+Bold Nature
+- Hydro Pump
+- Thunderbolt
+- Protect
+- Will-O-Wisp
+
+Sinistcha @ Kasib Berry
+Ability: Hospitality
+Bold Nature
+- Matcha Gotcha
+- Rage Powder
+- Protect
+- Shadow Ball
+
+Tyranitar @ Tyranitarite
+Ability: Sand Stream
+Jolly Nature
+- Rock Slide
+- Knock Off
+- Protect
+- Low Kick
+
+Excadrill @ Focus Sash
+Ability: Sand Rush
+Adamant Nature
+- Iron Head
+- Protect
+- High Horsepower
+- Rock Slide
+
+Corviknight @ Leftovers
+Ability: Mirror Armor
+Careful Nature
+- Brave Bird
+- Roost
+- Bulk Up
+- Tailwind

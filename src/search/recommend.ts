@@ -32,6 +32,8 @@ export interface RecommendOptions {
   /** Chance samples for this turn (see LookaheadOptions.chance). 0 or 1 = expected values only. */
   chance?: number;
   chanceSeed?: number;
+  /** Actions kept per slot when pruning below the root (see LookaheadOptions.slotWidth). */
+  slotWidth?: number;
 }
 
 export interface ScoredPlay {
@@ -54,6 +56,8 @@ export interface Recommendation {
   scenarios: { label: string; weight: number }[];
   depth: number;
   stats: SearchStats;
+  /** The final payoff matrix (my candidate plays × theirs) and both equilibrium strategies. */
+  game: { rows: JointAction[]; cols: JointAction[]; matrix: number[][]; row: number[]; col: number[] };
 }
 
 /** Build one board per opponent spread archetype, so the payoff hedges across hidden EVs. */
@@ -148,6 +152,7 @@ export function recommend(state: BattleState, opts: RecommendOptions = {}): Reco
       evaluator: opts.evaluator,
       chance: opts.chance,
       chanceSeed: opts.chanceSeed,
+      slotWidth: opts.slotWidth,
     };
     matrix = rows.map(() => new Array(cols.length).fill(0));
     // Deeper turns are searched on the most likely spread scenario only (unless hedgeDeep is set):
@@ -190,6 +195,7 @@ export function recommend(state: BattleState, opts: RecommendOptions = {}): Reco
     scenarios: scenarios.map((s) => ({ label: s.label, weight: s.weight })),
     depth,
     stats,
+    game: { rows, cols, matrix, row: sol.row, col: sol.col },
   };
 }
 
@@ -243,6 +249,7 @@ export function recommendReplacement(state: BattleState, opts: RecommendOptions 
     myMegaUsed: opts.myMegaUsed,
     oppMegaUsed: opts.oppMegaUsed,
     evaluator: opts.evaluator,
+    slotWidth: opts.slotWidth,
   };
   const M: number[][] = mine.map(() => new Array(theirs.length).fill(0));
   for (const sc of scenarios) {

@@ -1,10 +1,11 @@
-import { bring, sample, searchOptions, type Agent, type GameResult } from '../arena/match.js';
+import { bring, decide, sample, searchOptions, type Agent, type GameResult } from '../arena/match.js';
 import { seededRng } from '../battle/random.js';
 import { activePokemon, isUp, type SideID, type SlotID } from '../battle/state.js';
 import type { StatSystem } from '../format.js';
-import { recommend, recommendReplacement } from '../search/recommend.js';
+import { recommendReplacement } from '../search/recommend.js';
 import type { TeamMember } from '../types.js';
 import { ShowdownBattle } from './referee.js';
+import { OpponentModel } from '../search/opponent-model.js';
 
 const nameOf = (m: TeamMember) => m.nickname ?? m.species;
 
@@ -27,10 +28,11 @@ export function playShowdownGame(
   ];
   const brought = names.map((list, side) => list.map((n) => teams[side].find((m) => nameOf(m) === n)!)) as [TeamMember[], TeamMember[]];
   opts.log?.(`Bring: ${names[0].join(', ')}  vs  ${names[1].join(', ')}`);
-  const game = new ShowdownBattle(brought, system, seed);
+  const game = ShowdownBattle.create(brought, system, seed);
   const tera = system === 'ev';
   const maxTurns = opts.maxTurns ?? 40;
   let logged = 0;
+  const models = [new OpponentModel(), new OpponentModel()];
 
   for (let step = 0; step < maxTurns * 4 && !game.ended && game.battle.turn <= maxTurns; step++) {
     const s = game.state;
@@ -47,13 +49,12 @@ export function playShowdownGame(
         });
       }
     } else if (req[0] === 'move' || req[1] === 'move') {
-      const actions = ([0, 1] as SideID[]).map((side) => {
-        if (req[side] !== 'move') return undefined;
-        const agent = agents[side];
-        const rec = recommend(s, searchOptions(agent, s, tera, seed * 31 + step));
-        const list = side === 0 ? rec.plays : rec.opponent;
-        return agent.style === 'best' ? list[0].action : sample(list.map((p) => ({ probability: p.probability, v: p.action })), rng);
-      });
+      const decisions = ([0, 1] as SideID[]).map((side) =>
+        req[side] === 'move' ? decide(agents[side], side, s, tera, seed * 31 + step, rng, game, models[side]) : undefined,
+      );
+      const actions = decisions.map((d) => d?.action);
+      if (actions[1]) models[0].observe(actions[1], decisions[0]?.expected);
+      if (actions[0]) models[1].observe(actions[0], decisions[1]?.expected);
       if (opts.log) {
         const who = (side: SideID) => [0, 1].map((slot) => activePokemon(s, side, slot as SlotID)?.set.species ?? '-').join(' + ');
         opts.log(`Turn ${game.battle.turn}: ${who(0)} vs ${who(1)}`);

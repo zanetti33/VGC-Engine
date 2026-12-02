@@ -4,10 +4,15 @@ import { buildBoard } from '../battle/setup.js';
 import { seededRng, settleFaints, type Rng } from '../battle/random.js';
 import { effectiveSpeed, resolveTurn } from '../battle/turn.js';
 import type { Evaluator } from '../eval/evaluate.js';
+import type { JointAction } from '../battle/actions.js';
+import { mcts, modelSimulator } from '../search/mcts.js';
+import { showdownSimulator } from '../showdown/mcts-sim.js';
+import type { ShowdownBattle } from '../showdown/referee.js';
 import type { StatSystem } from '../format.js';
 import { inferSpreads } from '../infer/spreads.js';
 import { recommendPreview, type PreviewRecommendation } from '../search/preview.js';
-import { recommend, recommendReplacement } from '../search/recommend.js';
+import { recommend, recommendReplacement, type Recommendation } from '../search/recommend.js';
+import { OpponentModel } from '../search/opponent-model.js';
 import type { TeamMember } from '../types.js';
 
 /**
@@ -23,7 +28,16 @@ export interface Agent {
   width?: number;
   rootWidth?: number;
   chance?: number;
+  slotWidth?: number;
   evaluator?: Evaluator;
+  /** 'matrix' = pruned matrix-game look-ahead (default); 'mcts' = Monte Carlo tree search. */
+  search?: 'matrix' | 'mcts';
+  /** MCTS: iterations per decision, and the simulator it plays turns on. */
+  iterations?: number;
+  timeMs?: number;
+  sim?: 'model' | 'showdown';
+  /** Learn the opponent's habits during the game and lean towards the best answer to them. */
+  exploit?: boolean;
   /** 'mix' samples the equilibrium mixed strategy (default), 'best' always plays the top choice. */
   style?: 'mix' | 'best';
 }
@@ -46,6 +60,7 @@ export function completeTeam(team: TeamMember[], system: StatSystem): TeamMember
 }
 
 export function sample<T>(items: { probability: number; v: T }[], rng: Rng): T {
+  if (items.length === 0) throw new Error('Nothing to choose from');
   const total = items.reduce((a, b) => a + Math.max(0, b.probability), 0);
   if (total <= 0) return items[0].v;
   let r = rng() * total;
@@ -86,6 +101,7 @@ export function searchOptions(agent: Agent, s: BattleState, tera: boolean, seed:
     width: agent.width,
     rootWidth: agent.rootWidth,
     chance: agent.chance,
+    slotWidth: agent.slotWidth,
     chanceSeed: seed,
     evaluator: agent.evaluator,
     switches: true,
@@ -94,6 +110,60 @@ export function searchOptions(agent: Agent, s: BattleState, tera: boolean, seed:
     top: 1000,
     ...used(s),
   };
+}
+
+/**
+ * An agent's move for one side: its mixed strategy, sampled (or its top choice with style 'best').
+ * `showdown` is the real battle, needed by MCTS agents searching on Showdown's simulator.
+ */
+export interface Decision {
+  action: JointAction;
+  /** What the agent expected the opponent to play (for its opponent model). */
+  expected?: { cols: JointAction[]; col: number[] };
+}
+
+export function decide(
+  agent: Agent,
+  side: SideID,
+  s: BattleState,
+  tera: boolean,
+  seed: number,
+  rng: Rng,
+  showdown?: ShowdownBattle,
+  model?: OpponentModel,
+): Decision {
+  let list: { probability: number; action: JointAction }[];
+  let expected: Decision['expected'];
+  if (agent.search === 'mcts') {
+    const o = {
+      iterations: agent.iterations ?? (agent.timeMs ? 1e9 : 2000),
+      timeMs: agent.timeMs,
+      depth: agent.depth ?? 3,
+      evaluator: agent.evaluator,
+      seed,
+      switches: true,
+      mega: true,
+      tera,
+    };
+    const r = agent.sim === 'showdown' && showdown ? mcts(showdown, showdownSimulator, o) : mcts(s, modelSimulator, o);
+    list = r.plays[side];
+  } else {
+    const rec = recommend(s, searchOptions(agent, s, tera, seed));
+    const g = rec.game;
+    // The matrix is from side 0's view: side 1 sees it transposed and negated.
+    const view: Recommendation =
+      side === 0
+        ? rec
+        : { ...rec, game: { rows: g.cols, cols: g.rows, row: g.col, col: g.row, matrix: g.cols.map((_, j) => g.rows.map((__, i) => -g.matrix[i][j])) } };
+    expected = { cols: view.game.cols, col: view.game.col };
+    list = model && agent.exploit ? model.adjust(view) : view.game.rows.map((a, i) => ({ action: a, probability: view.game.row[i] }));
+    if (agent.style === 'best') {
+      const order = side === 0 ? rec.plays : rec.opponent;
+      if (!(model && agent.exploit)) return { action: order[0].action, expected };
+    }
+  }
+  if (agent.style === 'best') return { action: [...list].sort((a, b) => b.probability - a.probability)[0].action, expected };
+  return { action: sample(list.map((p) => ({ probability: p.probability, v: p.action })), rng), expected };
 }
 
 const left = (s: BattleState, side: SideID) => s.sides[side].team.filter(isUp).length;
@@ -122,6 +192,7 @@ export function playGame(
     { statSystem: system },
   ).state;
   const maxTurns = opts.maxTurns ?? 40;
+  const models = [new OpponentModel(), new OpponentModel()];
   const pivot = (st: BattleState, side: SideID, _slot: unknown, bench: number[]) => {
     const t = st.sides[side].team;
     return [...bench].sort((a, c) => t[c].hp / t[c].stats.hp - t[a].hp / t[a].stats.hp)[0];
@@ -144,13 +215,10 @@ export function playGame(
     }
 
     opts.onPosition?.(s);
-    const choose = (side: SideID) => {
-      const agent = agents[side];
-      const rec = recommend(s, searchOptions(agent, s, tera, seed * 31 + turn));
-      const list = side === 0 ? rec.plays : rec.opponent;
-      return agent.style === 'best' ? list[0].action : sample(list.map((p) => ({ probability: p.probability, v: p.action })), rng);
-    };
-    const actions = [choose(0), choose(1)] as const;
+    const decisions = ([0, 1] as SideID[]).map((side) => decide(agents[side], side, s, tera, seed * 31 + turn, rng, undefined, models[side]));
+    const actions = [decisions[0].action, decisions[1].action] as const;
+    models[0].observe(actions[1], decisions[0].expected);
+    models[1].observe(actions[0], decisions[1].expected);
     const log: string[] = [];
     const next = resolveTurn(s, [actions[0], actions[1]], { replace: 'none', rng, choosePivot: pivot, log: opts.log ? log : undefined });
     settleFaints(next);

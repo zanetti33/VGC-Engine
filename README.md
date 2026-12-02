@@ -204,6 +204,25 @@ changes are code, listed under `changedInCode` in the JSON). Those use the stand
 
 `npm run selfplay -- examples/champions-team.txt examples/champions-opp-sheet.txt [depth] [maxTurns]` lets the engine play both sides from team preview to the end and prints every turn (choices, order, damage, HP). It is the quickest way to spot odd decisions or broken mechanics.
 
+## Measuring strength (arena)
+
+`npm run arena` plays bot-versus-bot games on **Pokémon Showdown's own simulator** (exact mechanics,
+real damage rolls, crits and accuracy), with the two engine configurations swapping teams so a
+stronger team does not decide the result. It prints the score and an Elo estimate.
+
+```bash
+# 2 turns of look-ahead against 1, over every pair of teams in the benchmark pool
+npm run arena -- --a "depth=2" --b "depth=1" --pool examples/teams --games 112 --workers 4
+# Damage-race evaluation, MCTS, opponent habits...
+npm run arena -- --a "depth=2,eval=threat" --b "depth=2" --pool examples/teams --games 112 --workers 4
+npm run arena -- --a "search=mcts,iter=3000,depth=3" --b "depth=2" --pool examples/teams --workers 4
+```
+
+Agent options: `depth`, `width`, `root`, `slot`, `chance`, `eval` (`v1`, `threat`, ...), `w.<feature>`,
+`search` (`matrix` | `mcts`), `iter`, `ms`, `sim` (`model` | `showdown`), `exploit`, `style` (`mix` | `best`).
+The benchmark teams and their sources are in [examples/teams](examples/teams/SOURCES.md); results so far
+are in [docs/benchmarks.md](docs/benchmarks.md).
+
 ## Library use
 
 ```ts
