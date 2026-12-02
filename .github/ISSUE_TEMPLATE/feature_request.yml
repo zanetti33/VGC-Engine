@@ -1,0 +1,15 @@
+name: Idea o miglioramento
+description: Proponi una funzionalità o un miglioramento del simulatore o del bot
+title: "[Idea] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: Cosa vorresti
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Perché sarebbe utile
