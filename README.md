@@ -91,6 +91,23 @@ vgc> save board.json
 
 `turn` simulates what both sides did (who moves first, Protect, Choice lock, timers...) as a best guess; then fix what went differently with `hp`, `faint`, `status`, `boost`, `item`, `weather`, `terrain`, `tailwind`, `trickroom`, `screen`. `undo` reverts the last change, `help` lists everything.
 
+### Play against the engine (web interface)
+
+```bash
+npm run play                                   # example Champions teams
+npm run play -- my-team.txt opp-sheet.txt --depth 2 --port 3000
+```
+
+Open http://localhost:3000. You play your full team, the engine plays the open team sheet:
+
+1. **Team preview**: click the 4 Pokémon you bring, in order (the first two lead). "Consiglio del motore" shows the engine's own pick. The bot picks its 4 in secret, sampling its leads from its preview mix.
+2. **Turns**: pick a move and target (or a switch) for each active Pokémon, with Mega Evolution / Terastallization toggles, then confirm. The board shows HP bars, status, boosts, items, weather, terrain, Trick Room and side conditions; the log shows both sides' choices and the engine's account of the turn. "Suggerimento" shows what the engine would play for you.
+3. **Knockouts**: pick who comes in; the bot picks its replacement at the same time.
+
+"Annulla" undoes the last turn or replacement. Bot depth (1-3) and style (mixed strategy or always its top play, `--best`) can be changed before the game, and you can paste other teams (Showdown export or CSV).
+
+Turns are played like a real game: every chance is rolled (one of the 16 damage rolls, accuracy, critical hits, secondary effects such as burns or stat drops, flinch, full paralysis, sleep lasting 1-3 turns, thawing, Protect chains and Speed ties). Untick "Casualità come in gara" (or pass `--no-luck`) to resolve turns in expectation instead, like the search does. The engine still plans with the expected-value simulation; `resolveTurn(state, actions, { rng })` is the random version.
+
 ### Team preview (`--preview`)
 
 Before the game, with only the two team sheets:
