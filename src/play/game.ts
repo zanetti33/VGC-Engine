@@ -17,6 +17,8 @@ import { parseTeamRaw } from '../parse/index.js';
 import { latestRegulation, setActiveRegulation, type Regulation } from '../regulation/index.js';
 import { recommendPreview, type PreviewRecommendation } from '../search/preview.js';
 import { recommend, recommendReplacement, type Recommendation } from '../search/recommend.js';
+import { inferSpreads } from '../infer/spreads.js';
+import type { Spread } from '../types.js';
 import type { TeamMember } from '../types.js';
 
 export type Phase = 'preview' | 'turn' | 'replace' | 'over';
@@ -114,6 +116,12 @@ export class Game {
   winner?: 'me' | 'bot' | 'draw';
   oppBring?: string[];
   private rec?: Recommendation;
+  private hintRec?: Recommendation;
+  /**
+   * Opponent spreads as the player sees them: guessed from the open team sheet only. They differ from
+   * the engine's own when its sheet gives EVs / Stat Points, which the player must not learn from hints.
+   */
+  private playerView?: Spread[][];
   private previewHint?: PreviewRecommendation;
   private undoStack: Snapshot[] = [];
 
@@ -179,6 +187,10 @@ export class Game {
       { statSystem: this.system },
     );
     this.state = this.built.state;
+    const known = this.state.sides[1].team.some((p) => p.set.evs && Object.keys(p.set.evs).length > 0);
+    this.playerView = known
+      ? this.state.sides[1].team.map((p) => inferSpreads({ ...p.set, evs: undefined, ivs: undefined, statPoints: undefined }, this.system))
+      : undefined;
     this.phase = 'turn';
   }
 
@@ -220,7 +232,11 @@ export class Game {
 
   hint() {
     if (this.phase !== 'turn') throw new Error('No turn to advise on');
-    const r = this.recommendation();
+    // With the engine's full spreads known, the hint is searched again with the spreads guessed from
+    // the open sheet, so it does not reveal the hidden stats.
+    const r = this.playerView
+      ? (this.hintRec ??= recommend(this.state!, { ...this.options(), opponentSpreads: this.playerView, depth: this.settings.depth }))
+      : this.recommendation();
     return { value: r.value, plays: r.plays.map((p) => ({ text: p.text, probability: p.probability, expected: p.expected, worstCase: p.worstCase })) };
   }
 
@@ -241,6 +257,7 @@ export class Game {
     this.history = snap.history;
     this.winner = undefined;
     this.rec = undefined;
+    this.hintRec = undefined;
   }
 
   /** Play a turn: one option id per active slot (use 0 for an empty slot). */
@@ -274,6 +291,7 @@ export class Game {
     settleFaints(next);
     this.state = next;
     this.rec = undefined;
+    this.hintRec = undefined;
     this.history.push(record);
     this.advance();
     return record;
@@ -309,6 +327,7 @@ export class Game {
     }
     this.state = next;
     this.rec = undefined;
+    this.hintRec = undefined;
     this.advance();
   }
 

@@ -63,3 +63,27 @@ describe('play against the engine', () => {
     expect(h.plays[0].text).toHaveLength(2);
   }, 30_000);
 });
+
+describe('a bot team with full spreads', () => {
+  // The bot's sheet with Stat Points: they are used in the battle but never shown to the player.
+  const fullOpp = readFileSync('examples/champions-team.txt', 'utf8');
+
+  it('plays with the given spreads and keeps them hidden', () => {
+    const g = new Game(team, fullOpp, { depth: 1, botStyle: 'best' }, seeded(2));
+    g.start([0, 1, 2, 3]);
+    const bot = g.state!.sides[1].team;
+    for (const p of bot) {
+      expect(p.spreadLabel).toBe('known');
+      // Same Pokémon, same set on both sides: identical stats.
+      const mineSame = g.state!.sides[0].team.find((m) => m.set.species === p.set.species);
+      if (mineSame) expect(p.stats).toEqual(mineSame.stats);
+    }
+    const v = g.view() as { oppTeam: { spread?: unknown }[]; sides: { team: { stats?: unknown }[] }[] };
+    expect(v.oppTeam.every((m) => m.spread === undefined)).toBe(true);
+    expect(v.sides[1].team.every((m) => m.stats === undefined)).toBe(true);
+    const h = g.hint();
+    expect(h.plays.length).toBeGreaterThan(0);
+    g.playTurn([0, 0]);
+    expect(g.history).toHaveLength(1);
+  }, 60_000);
+});
