@@ -22,7 +22,7 @@ It then recommends what your two active Pokémon should do this turn.
 
 ```bash
 npm run cli -- -t examples/champions-team.txt -o examples/champions-opp-sheet.txt \
-  --leads "Charizard,Venusaur" --opp-leads "Incineroar,Gengar"
+  --leads "Charizard,Venusaur" --opp-leads "Incineroar,Gengar"   # Reg M-D rules applied automatically
 ```
 
 ## How it works
@@ -144,6 +144,38 @@ One row per Pokémon. Headers are matched loosely (case and punctuation ignored)
 A single `EVs` / `IVs` column in Showdown style (`252 HP / 252 Atk`) and a `Moves` column separated by `/` also work.
 See [`examples/my-team.csv`](examples/my-team.csv). Export from Excel / Google Sheets with "Download as CSV".
 
+## Regulations
+
+The rules of the format you play (who is legal, which items are banned, how moves and status work in
+Champions) live in [`data/regulations/`](data/regulations), one JSON file per regulation. The current one is
+**Champions Reg M-D** (`champions-reg-m-d.json`). With a Stat Points team the CLI uses the newest Champions
+regulation automatically; `--reg <id>` picks another one and `--reg none` turns it off.
+
+A regulation changes three things:
+
+- **Move data**: Champions changes some moves (Rock Slide 95% accuracy and 20% flinch, Iron Head 20% flinch,
+  Make It Rain -2 SpA, First Impression 100 BP, Freeze-Dry without freeze, ...). These are applied to the turn
+  simulation and the damage calc.
+- **Status rules**: full paralysis 1/8, sleep 1-3 turns (never wakes on the first attempt, always by the third),
+  freeze thaws by the third turn.
+- **Legality**: Pokémon, items and moves are checked against the regulation, plus Species and Item Clause.
+  Problems are printed as warnings (the engine still runs).
+
+### Updating to a new regulation
+
+The data comes from [Pokémon Showdown](https://github.com/smogon/pokemon-showdown) (MIT licence), which
+adds every official regulation within a few days of its release. The sync script downloads the format's
+files from GitHub and reads them as text (it never runs them):
+
+```bash
+npm run sync:regulation -- --list                     # formats Showdown has now
+npm run sync:regulation -- --format "[Gen 9 Champions] VGC 2026 Reg M-D" --id champions-reg-m-d
+npm run sync:regulation -- --format "..." --id ... --ref <commit>   # pin an exact Showdown version
+```
+
+The script reports what it could not translate into data (moves, abilities and items whose Champions
+changes are code, listed under `changedInCode` in the JSON). Those use the standard Scarlet/Violet behaviour.
+
 ## Self-play
 
 `npm run selfplay -- examples/champions-team.txt examples/champions-opp-sheet.txt [depth] [maxTurns]` lets the engine play both sides from team preview to the end and prints every turn (choices, order, damage, HP). It is the quickest way to spot odd decisions or broken mechanics.
@@ -164,6 +196,7 @@ const rec = recommend(built.state, { opponentSpreads: built.opponentSpreads, swi
 
 - Look-ahead is pruned: plays outside the kept candidates are not explored deeper.
 - Expected-value resolution: no sampling of crits, damage rolls or secondary effect chances beyond flinch. Status effects apply when they are more likely than not.
+- Champions changes that are code rather than numbers (listed in `changedInCode` of the regulation file) use the standard behaviour.
 - Not modelled yet: Encore, Ally Switch, Pollen Puff on an ally, resist berries being used up, most item-triggered abilities.
 
 Game data and damage formulas come from the open-source `@pkmn/dex` and `@smogon/calc` packages. No copyrighted assets are included.

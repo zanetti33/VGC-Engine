@@ -1,5 +1,6 @@
 import { Dex } from '@pkmn/dex';
 import { SP_MAX_PER_STAT, SP_MAX_TOTAL } from './format.js';
+import { getActiveRegulation, onRegulationChange, type MoveOverride } from './regulation/index.js';
 import type { StatsTable, TeamMember } from './types.js';
 
 export const GEN = 9;
@@ -54,20 +55,60 @@ function targetKind(t: string): MoveTargetKind {
 const cache = new Map<string, MoveInfo>();
 const dataCache = new Map<string, ReturnType<typeof dex.moves.get>>();
 
-/** Cached `dex.moves.get` (it is called for every move of every simulated turn). */
-export function moveData(name: string) {
+onRegulationChange(() => {
+  cache.clear();
+  dataCache.clear();
+});
+
+type DexMove = ReturnType<typeof dex.moves.get>;
+
+/** Standard Gen 9 move data with the active regulation's changes laid on top. */
+function withOverrides(base: DexMove, o: MoveOverride | undefined): DexMove {
+  if (!o) return base;
+  const m = Object.create(base) as Record<string, unknown>;
+  for (const k of ['basePower', 'accuracy', 'pp', 'priority', 'type', 'category', 'target'] as const) if (o[k] !== undefined) m[k] = o[k];
+  if (o.flags) m.flags = o.flags;
+  if (o.secondary === null) {
+    m.secondary = null;
+    m.secondaries = null;
+  } else if (o.secondary) {
+    const sec = {
+      chance: o.secondary.chance,
+      ...(o.secondary.volatileStatus ? { volatileStatus: o.secondary.volatileStatus } : {}),
+      ...(o.secondary.status ? { status: o.secondary.status } : {}),
+      ...(o.secondary.boosts ? { boosts: o.secondary.boosts } : {}),
+      ...(o.secondary.selfBoosts ? { self: { boosts: o.secondary.selfBoosts } } : {}),
+    };
+    m.secondary = sec;
+    m.secondaries = [sec];
+  }
+  if (o.selfBoosts) m.self = { ...(base.self ?? {}), boosts: o.selfBoosts };
+  return m as unknown as DexMove;
+}
+
+/**
+ * Cached move data (it is read for every move of every simulated turn), including the active
+ * regulation's changes (e.g. Champions: Rock Slide 95% accuracy and 20% flinch).
+ */
+export function moveData(name: string): DexMove {
   let d = dataCache.get(name);
   if (!d) {
-    d = dex.moves.get(name);
+    const base = dex.moves.get(name);
+    d = withOverrides(base, getActiveRegulation()?.moveOverrides[base.id]);
     dataCache.set(name, d);
   }
   return d;
 }
 
+/** The active regulation's changes to a move, if any (passed on to the damage calc). */
+export function moveOverride(name: string): MoveOverride | undefined {
+  return getActiveRegulation()?.moveOverrides[dex.moves.get(name).id];
+}
+
 export function moveInfo(name: string): MoveInfo {
   const hit = cache.get(name);
   if (hit) return hit;
-  const m = dex.moves.get(name);
+  const m = moveData(name);
   if (!m.exists) throw new Error(`Unknown move "${name}"`);
   const target = targetKind(m.target);
   const info: MoveInfo = {

@@ -9,7 +9,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "cli": "tsx src/cli.ts",
-    "selfplay": "tsx scripts/selfplay.ts"
+    "selfplay": "tsx scripts/selfplay.ts",
+    "sync:regulation": "tsx scripts/sync-regulation.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {
