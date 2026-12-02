@@ -26,6 +26,10 @@ describe('play against the engine', () => {
     expect(v.options[0].length).toBeGreaterThan(0);
 
     for (let i = 0; i < 40 && g.phase !== 'over'; i++) {
+      if (g.phase === 'pivot') {
+        g.choosePivot((g.view() as { pivot: { bench: number[] } }).pivot.bench[0]);
+        continue;
+      }
       if (g.phase === 'replace') {
         const r = (g.view() as { replace: { count: number; bench: number[] } }).replace;
         g.replace(r.bench.slice(0, r.count));
@@ -85,5 +89,78 @@ describe('a bot team with full spreads', () => {
     expect(h.plays.length).toBeGreaterThan(0);
     g.playTurn([0, 0]);
     expect(g.history).toHaveLength(1);
+  }, 60_000);
+});
+
+describe('pivot moves in a game', () => {
+  // No Protect on the bot's side, so Parting Shot lands.
+  const noProtect = `Garchomp @ Choice Scarf
+Ability: Rough Skin
+Jolly Nature
+- Earthquake
+- Dragon Claw
+- Rock Slide
+- Stomping Tantrum
+
+Kingambit @ Black Glasses
+Ability: Defiant
+Adamant Nature
+- Kowtow Cleave
+- Sucker Punch
+- Iron Head
+- Low Kick
+
+Whimsicott @ Focus Sash
+Ability: Prankster
+Timid Nature
+- Tailwind
+- Moonblast
+- Encore
+- Helping Hand
+
+Incineroar @ Sitrus Berry
+Ability: Intimidate
+Careful Nature
+- Flare Blitz
+- Throat Chop
+- Knock Off
+- Will-O-Wisp
+`;
+
+  it('asks for the replacement when Parting Shot takes effect, then continues the turn', () => {
+    const g = new Game(team, noProtect, { depth: 1, botStyle: 'mix' }, seeded(4));
+    // Grimmsnarl (Prankster Parting Shot) and Charizard lead; Venusaur and Runerigus in the back.
+    g.start([3, 1, 2, 0]);
+    g.prepare();
+    const v = g.view() as { options: { id: number; label: string; move?: string }[][] };
+    const ps = v.options[0].filter((o) => o.move === 'Parting Shot');
+    // One option per target, no pre-chosen replacement.
+    expect(ps.length).toBe(2);
+    expect(ps.every((o) => !o.label.includes('then'))).toBe(true);
+    const protect = v.options[1].find((o) => o.move === 'Protect')!;
+    // The bot may Protect the target; try again (undo) until Parting Shot lands.
+    for (let attempt = 0; attempt < 20; attempt++) {
+      g.playTurn([ps[attempt % 2].id, protect.id]);
+      if (g.phase !== 'pivot') {
+        g.undo();
+        continue;
+      }
+      const pv = (g.view() as { pivot: { bench: number[]; log: string[]; name: string } }).pivot;
+      expect(pv.name).toBe('Grimmsnarl');
+      expect(pv.log.some((l) => l.startsWith('Grimmsnarl uses Parting Shot'))).toBe(true);
+      const chosen = pv.bench[pv.bench.length - 1];
+      g.choosePivot(chosen);
+      expect(g.phase).not.toBe('pivot');
+      const turn = g.history[g.history.length - 1];
+      // Everything before the question happened exactly the same way.
+      expect(turn.log.slice(0, pv.log.length)).toEqual(pv.log);
+      const comes = turn.log.findIndex((l) => l.includes('comes in'));
+      expect(comes).toBeGreaterThanOrEqual(0);
+      // After the switch, nothing hits Grimmsnarl any more.
+      expect(turn.log.slice(comes + 1).some((l) => l.includes('→ Grimmsnarl'))).toBe(false);
+      if (g.phase === 'turn') expect(g.state!.sides[0].active[0]).toBe(chosen);
+      return;
+    }
+    throw new Error('Parting Shot never took effect');
   }, 60_000);
 });

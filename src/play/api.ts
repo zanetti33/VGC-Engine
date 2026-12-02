@@ -38,6 +38,16 @@ export function createRoutes(defaults: Defaults): Routes {
       game.playTurn(b.choice as [number, number]);
       return game.view();
     },
+    'POST /api/pivot': (b) => {
+      game.choosePivot(Number(b.choice));
+      return game.view();
+    },
+    // The engine's next decision never depends on the player's, so the page asks for it to be worked
+    // out while the player is still choosing.
+    'POST /api/think': () => {
+      game.prepare();
+      return { ok: true };
+    },
     'POST /api/replace': (b) => {
       game.replace((b.choice as number[]) ?? []);
       return game.view();
