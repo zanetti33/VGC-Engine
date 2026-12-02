@@ -104,7 +104,7 @@ Open http://localhost:3000. You play your full team, the engine plays the open t
 2. **Turns**: pick a move and target (or a switch) for each active Pokémon, with Mega Evolution / Terastallization toggles, then confirm. The board shows HP bars, status, boosts, items, weather, terrain, Trick Room and side conditions; the log shows both sides' choices and the engine's account of the turn. "Suggerimento" shows what the engine would play for you.
 3. **Knockouts**: pick who comes in; the bot picks its replacement at the same time.
 
-"Annulla" undoes the last turn or replacement. Bot depth (1-3) and style (mixed strategy or always its top play, `--best`) can be changed before the game, and you can paste other teams (Showdown export or CSV).
+"Annulla" undoes the last turn or replacement. Bot depth (1-3) and style (mixed strategy or always its top play, `--best`) can be changed before the game, and you can paste other teams (Showdown export or CSV). The bot's team can be an open team sheet (its EVs are then guessed) or full sets with EVs / Stat Points: the engine plays with them, while the page only shows you the open sheet, and the "Suggerimento" hint is searched with the spreads guessed from the open sheet so it does not give them away.
 
 Turns are played like a real game: every chance is rolled (one of the 16 damage rolls, accuracy, critical hits, secondary effects such as burns or stat drops, flinch, full paralysis, sleep lasting 1-3 turns, thawing, Protect chains and Speed ties). Untick "Casualità come in gara" (or pass `--no-luck`) to resolve turns in expectation instead, like the search does. The engine still plans with the expected-value simulation; `resolveTurn(state, actions, { rng })` is the random version.
 
