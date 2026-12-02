@@ -1,10 +1,10 @@
 import { describeAction, jointActions, type EnumerateOptions, type JointAction } from '../battle/actions.js';
 import { activePokemon, computeStats, type BattleState, type SideID, cloneState } from '../battle/state.js';
-import { resolveTurn } from '../battle/turn.js';
 import type { Spread } from '../types.js';
 import { applyReplacements, replacementChoices } from '../battle/replace.js';
 import { effectiveSpeed } from '../battle/turn.js';
-import { lookaheadMatrix, nodeValue, settle, type SearchStats } from './lookahead.js';
+import { cellValue, lookaheadMatrix, nodeValue, type SearchStats } from './lookahead.js';
+import type { Evaluator } from '../eval/evaluate.js';
 import { maximin, solveZeroSum } from './nash.js';
 
 export interface RecommendOptions {
@@ -27,6 +27,11 @@ export interface RecommendOptions {
   width?: number;
   /** Search deeper turns for every opponent spread scenario instead of only the most likely one. */
   hedgeDeep?: boolean;
+  /** Board evaluation (default: `evaluate` with the default weights). */
+  evaluator?: Evaluator;
+  /** Chance samples for this turn (see LookaheadOptions.chance). 0 or 1 = expected values only. */
+  chance?: number;
+  chanceSeed?: number;
 }
 
 export interface ScoredPlay {
@@ -96,12 +101,14 @@ export function recommend(state: BattleState, opts: RecommendOptions = {}): Reco
   const mine = jointActions(state, 0, { ...common, teraUsed: opts.myTeraUsed, megaUsed: opts.myMegaUsed });
   const theirs = jointActions(state, 1, { ...common, teraUsed: opts.oppTeraUsed, megaUsed: opts.oppMegaUsed });
   const scenarios = spreadScenarios(state, opts.opponentSpreads);
-  const stats: SearchStats = { nodes: 1, resolutions: mine.length * theirs.length * scenarios.length };
+  const stats: SearchStats = { nodes: 1, resolutions: 0 };
+  // With look-ahead the one-turn matrix only picks the root candidates, so it stays expected-value.
+  const depth1Chance = Math.max(1, opts.depth ?? 1) > 1 ? 0 : opts.chance;
   const M: number[][] = mine.map(() => new Array(theirs.length).fill(0));
   for (const sc of scenarios) {
     for (let i = 0; i < mine.length; i++)
       for (let j = 0; j < theirs.length; j++) {
-        M[i][j] += sc.weight * settle(resolveTurn(sc.state, [mine[i], theirs[j]], { replace: 'none' }), 0, { depth: 1 }, stats);
+        M[i][j] += sc.weight * cellValue(sc.state, mine[i], theirs[j], 0, { depth: 1, evaluator: opts.evaluator, chance: depth1Chance, chanceSeed: opts.chanceSeed }, stats);
       }
   }
   let sol = solveZeroSum(M, opts.iterations ?? 3000);
@@ -138,6 +145,9 @@ export function recommend(state: BattleState, opts: RecommendOptions = {}): Reco
       oppTeraUsed: opts.oppTeraUsed,
       myMegaUsed: opts.myMegaUsed,
       oppMegaUsed: opts.oppMegaUsed,
+      evaluator: opts.evaluator,
+      chance: opts.chance,
+      chanceSeed: opts.chanceSeed,
     };
     matrix = rows.map(() => new Array(cols.length).fill(0));
     // Deeper turns are searched on the most likely spread scenario only (unless hedgeDeep is set):
@@ -232,6 +242,7 @@ export function recommendReplacement(state: BattleState, opts: RecommendOptions 
     oppTeraUsed: opts.oppTeraUsed,
     myMegaUsed: opts.myMegaUsed,
     oppMegaUsed: opts.oppMegaUsed,
+    evaluator: opts.evaluator,
   };
   const M: number[][] = mine.map(() => new Array(theirs.length).fill(0));
   for (const sc of scenarios) {
