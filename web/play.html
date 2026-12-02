@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VGC Engine · Gioca</title>
+<style>
+:root {
+  --bg: #f4f5f7; --panel: #ffffff; --ink: #1c1f24; --muted: #6a7280; --line: #dfe3e8;
+  --accent: #3b5bdb; --accent-ink: #ffffff; --good: #2f9e44; --warn: #f08c00; --bad: #e03131;
+  --mine: #e7f0ff; --theirs: #fff0ed; --sel: #ffd43b;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #15171b; --panel: #1e2127; --ink: #e8eaed; --muted: #9aa3ae; --line: #30353d;
+    --accent: #5c7cfa; --mine: #1d2a40; --theirs: #3a2520; --sel: #c99a06; }
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+header h1 { font-size: 17px; margin: 0; margin-right: auto; }
+button { font: inherit; border: 1px solid var(--line); background: var(--panel); color: var(--ink); border-radius: 6px; padding: 6px 10px; cursor: pointer; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .45; cursor: default; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+button.sel { outline: 3px solid var(--sel); outline-offset: -1px; }
+main { max-width: 1280px; margin: 0 auto; padding: 16px; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 16px; }
+@media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
+.panel h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 0 0 8px; }
+.row { display: flex; gap: 10px; flex-wrap: wrap; }
+.mon { flex: 1 1 220px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; min-width: 0; }
+.mine .mon { background: var(--mine); }
+.theirs .mon { background: var(--theirs); }
+.mon.fainted { opacity: .45; }
+.mon .name { font-weight: 700; font-size: 15px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.mon .sub { color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
+.bar { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; margin: 5px 0 3px; }
+.bar > i { display: block; height: 100%; background: var(--good); transition: width .4s; }
+.tag { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 9px; color: #fff; font-weight: 600; }
+.chip { display: inline-block; font-size: 11px; padding: 1px 6px; border-radius: 9px; border: 1px solid var(--line); color: var(--ink); }
+.bench { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.bench .chip { font-size: 12px; }
+.field { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 8px 0; color: var(--muted); }
+.side-label { font-size: 12px; color: var(--muted); margin: 4px 0; }
+.slot { border-top: 1px solid var(--line); padding: 10px 0; }
+.slot:first-child { border-top: 0; padding-top: 0; }
+.slot h3 { margin: 0 0 6px; font-size: 14px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.moves { display: grid; gap: 6px; }
+.move { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.move .mname { min-width: 128px; font-weight: 600; display: flex; gap: 6px; align-items: center; }
+.move button { padding: 4px 8px; font-size: 13px; }
+.toggles label { font-size: 13px; margin-right: 10px; }
+.log { max-height: 520px; overflow: auto; font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, monospace; }
+.log div { white-space: pre-wrap; }
+.log .t { font-weight: 700; margin-top: 8px; font-family: system-ui, sans-serif; }
+.log .me { color: var(--accent); }
+.log .op { color: var(--bad); }
+.hint { background: var(--bg); border-radius: 8px; padding: 8px; margin-top: 8px; font-size: 13px; }
+.err { color: var(--bad); margin-top: 8px; min-height: 1em; }
+.overlay { position: fixed; inset: 0; background: rgba(0,0,0,.35); display: none; align-items: center; justify-content: center; z-index: 5; }
+.overlay.on { display: flex; }
+.overlay div { background: var(--panel); padding: 16px 22px; border-radius: 10px; font-weight: 600; }
+.pick { cursor: pointer; position: relative; }
+.pick.chosen { outline: 3px solid var(--sel); }
+.pick .badge { position: absolute; top: 6px; right: 8px; background: var(--sel); color: #000; border-radius: 50%; width: 22px; height: 22px; display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+.banner { font-size: 20px; font-weight: 700; text-align: center; padding: 16px; }
+textarea { width: 100%; min-height: 220px; font: 12px ui-monospace, monospace; background: var(--bg); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 6px; }
+select { font: inherit; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 6px; padding: 4px; }
+details summary { cursor: pointer; color: var(--muted); }
+.muted { color: var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>VGC Engine · Gioca contro il bot</h1>
+  <span id="turnInfo" class="muted"></span>
+  <button id="undoBtn" title="Torna allo stato prima dell'ultima azione">Annulla</button>
+  <button id="newBtn">Nuova partita</button>
+</header>
+<main id="app"></main>
+<div class="overlay" id="busy"><div id="busyText">Il bot sta pensando…</div></div>
+
+<script>
+const TYPE_COLORS = { Normal:'#9fa19f', Fire:'#e62829', Water:'#2980ef', Electric:'#d8b100', Grass:'#3fa129', Ice:'#3dcef3',
+  Fighting:'#ff8000', Poison:'#9141cb', Ground:'#915121', Flying:'#81b9ef', Psychic:'#ef4179', Bug:'#91a119', Rock:'#afa981',
+  Ghost:'#704170', Dragon:'#5060e1', Dark:'#624d4e', Steel:'#60a1b8', Fairy:'#ef70ef', Stellar:'#40b5a5' };
+const STATUS = { brn: 'BRN', par: 'PAR', psn: 'PSN', tox: 'TOX', slp: 'SLP', frz: 'FRZ' };
+const STATUS_IT = { brn: 'scottato', par: 'paralizzato', psn: 'avvelenato', tox: 'iperavvelenato', slp: 'addormentato', frz: 'congelato' };
+const STAT_IT = { atk: 'Att', def: 'Dif', spa: 'AttSp', spd: 'DifSp', spe: 'Vel', accuracy: 'Prec', evasion: 'Elus' };
+
+let view = null;
+let choice = [null, null];
+let toggles = [{ mega: false, tera: false }, { mega: false, tera: false }];
+let previewPick = [];
+let hintHtml = '';
+let errMsg = '';
+
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const typeTag = (t) => `<span class="tag" style="background:${TYPE_COLORS[t] || '#888'}">${esc(t)}</span>`;
+
+async function api(path, body, busyText) {
+  const slow = setTimeout(() => { $('#busyText').textContent = busyText || 'Il bot sta pensando…'; $('#busy').classList.add('on'); }, 150);
+  try {
+    const res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    return data;
+  } finally {
+    clearTimeout(slow);
+    $('#busy').classList.remove('on');
+  }
+}
+
+async function act(path, body, busyText) {
+  errMsg = '';
+  try {
+    const before = view && view.phase;
+    view = await api(path, body, busyText);
+    if (view.phase !== before) previewPick = [];
+    choice = [null, null];
+    toggles = [{ mega: false, tera: false }, { mega: false, tera: false }];
+    hintHtml = '';
+  } catch (e) {
+    errMsg = e.message;
+  }
+  render();
+}
+
+function hpColor(p) { return p > 50 ? 'var(--good)' : p > 20 ? 'var(--warn)' : 'var(--bad)'; }
+
+function boostsText(b) {
+  return Object.entries(b || {}).filter(([, v]) => v).map(([k, v]) => `<span class="chip">${v > 0 ? '+' : ''}${v} ${STAT_IT[k] || k}</span>`).join(' ');
+}
+
+function monCard(p, side) {
+  if (!p) return `<div class="mon fainted"><div class="name">—</div><div class="sub">slot vuoto</div></div>`;
+  const hp = side === 0 ? `${p.hp}/${p.maxHp} PS (${p.hpPct}%)` : `${p.hpPct}%`;
+  const flags = [
+    p.status ? `<span class="chip" title="${STATUS_IT[p.status]}">${STATUS[p.status]}</span>` : '',
+    p.megaEvolved ? '<span class="chip">Mega</span>' : '',
+    p.terastallized ? `<span class="chip">Tera ${esc(p.teraType)}</span>` : '',
+    p.lockedMove ? `<span class="chip">bloccato: ${esc(p.lockedMove)}</span>` : '',
+    p.charging ? `<span class="chip">carica ${esc(p.charging)}</span>` : '',
+    p.taunt ? `<span class="chip">Provocato ${p.taunt}</span>` : '',
+  ].join(' ');
+  return `<div class="mon ${p.fainted ? 'fainted' : ''}">
+    <div class="name">${esc(p.name)} ${p.types.map(typeTag).join(' ')}</div>
+    <div class="bar"><i style="width:${Math.max(0, p.hpPct)}%;background:${hpColor(p.hpPct)}"></i></div>
+    <div class="sub">${hp}${side === 0 && p.speed ? ` · Vel ${p.speed}` : ''}</div>
+    <div class="sub">${esc(p.item || 'nessuno strumento')} · ${esc(p.ability || '')}</div>
+    <div class="sub">${flags} ${boostsText(p.boosts)}</div>
+    <div class="sub">${p.moves.map(esc).join(' · ')}</div>
+  </div>`;
+}
+
+function benchChips(sd, side) {
+  const out = sd.team.filter((p) => !sd.active.includes(p.index)).map((p) =>
+    `<span class="chip" style="${p.fainted ? 'text-decoration:line-through;opacity:.6' : ''}" title="${esc(p.item || '')}">${esc(p.name)} ${p.fainted ? 'KO' : side === 0 ? `${p.hpPct}%` : `${p.hpPct}%`}${p.status ? ' ' + STATUS[p.status] : ''}</span>`);
+  return out.length ? `<div class="bench"><span class="muted">Altri:</span> ${out.join(' ')}</div>` : '';
+}
+
+function sideConditions(sd) {
+  const c = [];
+  if (sd.tailwind) c.push(`Tailwind ${sd.tailwind}`);
+  if (sd.reflect) c.push(`Riflesso ${sd.reflect}`);
+  if (sd.lightScreen) c.push(`Schermoluce ${sd.lightScreen}`);
+  if (sd.auroraVeil) c.push(`Velaurora ${sd.auroraVeil}`);
+  return c.map((x) => `<span class="chip">${x}</span>`).join(' ');
+}
+
+function fieldBar() {
+  const f = view.field;
+  const c = [];
+  if (f.weather) c.push(`Meteo: ${esc(f.weather)}${f.weatherTurns ? ` (${f.weatherTurns})` : ''}`);
+  if (f.terrain) c.push(`Campo: ${esc(f.terrain)}${f.terrainTurns ? ` (${f.terrainTurns})` : ''}`);
+  if (f.trickRoom) c.push(`Distorsione ${f.trickRoom}`);
+  return `<div class="field">${c.length ? c.map((x) => `<span class="chip">${x}</span>`).join(' ') : 'Nessun effetto di campo'}</div>`;
+}
+
+function activeOf(side) {
+  const sd = view.sides[side];
+  return sd.active.map((i) => (i === null ? null : sd.team[i]));
+}
+
+/* ---------- Team preview ---------- */
+function renderPreview() {
+  const mine = view.myTeam.map((m) => {
+    const pos = previewPick.indexOf(m.index);
+    const spread = m.spread ? Object.entries(m.spread).filter(([, v]) => v).map(([k, v]) => `${v} ${k}`).join(' / ') : '';
+    return `<div class="mon pick ${pos >= 0 ? 'chosen' : ''}" data-pick="${m.index}">
+      ${pos >= 0 ? `<span class="badge">${pos + 1}</span>` : ''}
+      <div class="name">${esc(m.name)} ${m.types.map(typeTag).join(' ')}</div>
+      <div class="sub">${esc(m.item || '')} · ${esc(m.ability || '')} · ${esc(m.nature || '')}</div>
+      <div class="sub">${esc(spread)}</div>
+      <div class="sub">${m.moves.map(esc).join(' · ')}</div></div>`;
+  }).join('');
+  const opp = view.oppTeam.map((m) => `<div class="mon">
+      <div class="name">${esc(m.name)} ${m.types.map(typeTag).join(' ')}</div>
+      <div class="sub">${esc(m.item || '')} · ${esc(m.ability || '')} · ${esc(m.nature || '')}</div>
+      <div class="sub">${m.moves.map(esc).join(' · ')}</div></div>`).join('');
+  const need = Math.min(4, view.myTeam.length);
+  return `<div class="panel">
+    <h2>Anteprima squadre</h2>
+    <p class="muted">Clicca ${need} Pokémon nell'ordine in cui li vuoi: i primi due sono i lead, gli altri restano in panchina. Il bot sceglie i suoi 4 in segreto.</p>
+    <div class="row" style="align-items:center;margin-bottom:10px">
+      <button class="primary" id="startBtn" ${previewPick.length === need ? '' : 'disabled'}>Inizia la partita</button>
+      <button id="previewHintBtn">Consiglio del motore</button>
+      <button id="clearPickBtn">Azzera</button>
+      <label>Profondità del bot <select id="depthSel">${[1, 2, 3].map((d) => `<option ${d === view.settings.depth ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+      <label>Stile <select id="styleSel"><option value="mix" ${view.settings.botStyle === 'mix' ? 'selected' : ''}>misto (imprevedibile)</option><option value="best" ${view.settings.botStyle === 'best' ? 'selected' : ''}>sempre la mossa migliore</option></select></label>
+    </div>
+    ${hintHtml}
+    <div class="err">${esc(errMsg)}</div>
+  </div>
+  <div class="grid" style="margin-top:16px">
+    <div class="panel mine"><h2>La tua squadra</h2><div class="row">${mine}</div></div>
+    <div class="panel theirs"><h2>Open team sheet avversario</h2><div class="row">${opp}</div></div>
+  </div>
+  <details class="panel" style="margin-top:16px"><summary>Cambia squadre (incolla export Showdown o CSV)</summary>
+    <div class="grid" style="margin-top:10px">
+      <div><div class="side-label">La tua squadra completa</div><textarea id="myText"></textarea></div>
+      <div><div class="side-label">Open team sheet avversario</div><textarea id="oppText"></textarea></div>
+    </div>
+    <button id="loadTeamsBtn" style="margin-top:8px">Carica queste squadre</button>
+  </details>`;
+}
+
+function bindPreview() {
+  document.querySelectorAll('[data-pick]').forEach((el) => el.onclick = () => {
+    const i = Number(el.dataset.pick);
+    const need = Math.min(4, view.myTeam.length);
+    if (previewPick.includes(i)) previewPick = previewPick.filter((x) => x !== i);
+    else if (previewPick.length < need) previewPick.push(i);
+    render();
+  });
+  $('#clearPickBtn').onclick = () => { previewPick = []; render(); };
+  $('#startBtn').onclick = () => act('/api/start', { bring: previewPick }, 'Il bot sceglie i suoi Pokémon…');
+  $('#previewHintBtn').onclick = async () => {
+    try {
+      const h = await api('/api/preview-hint', undefined, 'Il motore valuta i lead…');
+      const name = (i) => view.myTeam[i].name;
+      hintHtml = `<div class="hint"><b>Consiglio del motore:</b> porta ${h.bring.map(name).map(esc).join(', ')}.<br>
+        Lead: ${h.leads.map((l) => `${l.names.map(esc).join(' + ')} (${Math.round(l.probability * 100)}%)`).join(' · ')}
+        <br><button id="usePreviewHint" style="margin-top:6px">Usa questa scelta</button></div>`;
+      render();
+      $('#usePreviewHint').onclick = () => { previewPick = [...h.bring]; render(); };
+    } catch (e) { errMsg = e.message; render(); }
+  };
+  const syncSettings = () => act('/api/new', { myTeam: $('#myText').value, oppTeam: $('#oppText').value, depth: Number($('#depthSel').value), botStyle: $('#styleSel').value }, 'Caricamento…');
+  $('#depthSel').onchange = syncSettings;
+  $('#styleSel').onchange = syncSettings;
+  $('#loadTeamsBtn').onclick = () => { previewPick = []; syncSettings(); };
+  if (teamTexts) { $('#myText').value = teamTexts.myTeam; $('#oppText').value = teamTexts.oppTeam; }
+  $('#myText').oninput = () => (teamTexts.myTeam = $('#myText').value);
+  $('#oppText').oninput = () => (teamTexts.oppTeam = $('#oppText').value);
+}
+
+/* ---------- Battle ---------- */
+function slotPanel(slot) {
+  const me = activeOf(0)[slot];
+  const opts = view.options[slot] || [];
+  if (!me) return '';
+  const hasMega = opts.some((o) => o.mega);
+  const hasTera = opts.some((o) => o.tera);
+  const t = toggles[slot];
+  const otherSlot = 1 - slot;
+  const otherChoice = choice[otherSlot] === null ? null : (view.options[otherSlot] || [])[choice[otherSlot]];
+  const visible = opts.filter((o) => o.kind !== 'move' || (!!o.mega === t.mega && !!o.tera === t.tera));
+  const groups = new Map();
+  for (const o of visible.filter((o) => o.kind === 'move')) {
+    if (!groups.has(o.move)) groups.set(o.move, []);
+    groups.get(o.move).push(o);
+  }
+  const variantLabel = (o) => {
+    const pivot = o.label.match(/\(then (.+)\)$/);
+    const parts = [];
+    if (o.targetName) parts.push('→ ' + o.targetName.replace(/^ally /, 'alleato '));
+    if (pivot) parts.push('poi ' + pivot[1]);
+    return parts.join(', ') || 'Usa';
+  };
+  const btn = (o, label) => `<button data-slot="${slot}" data-opt="${o.id}" class="${choice[slot] === o.id ? 'sel' : ''}">${esc(label)}</button>`;
+  const moves = [...groups.entries()].map(([move, vs]) => {
+    const o = vs[0];
+    const meta = o.category === 'Status' ? 'Stato' : `${o.category === 'Physical' ? 'Fis' : 'Spe'} ${o.basePower || ''}`;
+    return `<div class="move"><span class="mname">${typeTag(o.type)} ${esc(move)}</span><span class="muted" style="font-size:12px;min-width:52px">${meta}</span>${vs.map((v) => btn(v, variantLabel(v))).join('')}</div>`;
+  }).join('');
+  const switches = visible.filter((o) => o.kind === 'switch').map((o) => btn(o, o.label.replace(/^switch to /, '')));
+  const pass = visible.filter((o) => o.kind === 'pass').map((o) => btn(o, 'Nessuna azione'));
+  const disMega = otherChoice && otherChoice.mega;
+  const disTera = otherChoice && otherChoice.tera;
+  return `<div class="slot"><h3>${esc(me.name)}
+      <span class="toggles">
+      ${hasMega ? `<label><input type="checkbox" data-toggle="mega" data-slot="${slot}" ${t.mega ? 'checked' : ''} ${disMega ? 'disabled' : ''}> Megaevoluzione</label>` : ''}
+      ${hasTera ? `<label><input type="checkbox" data-toggle="tera" data-slot="${slot}" ${t.tera ? 'checked' : ''} ${disTera ? 'disabled' : ''}> Teracristallizza</label>` : ''}
+      </span></h3>
+    <div class="moves">${moves}</div>
+    ${switches.length ? `<div class="move" style="margin-top:6px"><span class="mname">Cambia con</span>${switches.join('')}</div>` : ''}
+    ${pass.join('')}
+  </div>`;
+}
+
+function renderLog() {
+  if (!view.history.length) return '<div class="muted">Ancora nessun turno.</div>';
+  return [...view.history].reverse().map((h) => `<div class="t">Turno ${h.turn}</div>
+    ${h.mine.map((x) => `<div class="me">Tu · ${esc(x)}</div>`).join('')}
+    ${h.theirs.map((x) => `<div class="op">Bot · ${esc(x)}</div>`).join('')}
+    ${h.log.map((l) => `<div>${esc(l)}</div>`).join('')}
+    ${(h.replacements || []).map((l) => `<div><i>${esc(l)}</i></div>`).join('')}`).join('');
+}
+
+function renderBattle() {
+  const [opp, mine] = [view.sides[1], view.sides[0]];
+  let actions = '';
+  if (view.phase === 'turn') {
+    const ready = [0, 1].every((s) => !activeOf(0)[s] || choice[s] !== null);
+    actions = `<div class="panel"><h2>Le tue mosse</h2>
+      ${[0, 1].map(slotPanel).join('')}
+      <div class="row" style="margin-top:8px">
+        <button class="primary" id="confirmBtn" ${ready ? '' : 'disabled'}>Conferma turno</button>
+        <button id="hintBtn">Suggerimento</button>
+      </div>
+      ${hintHtml}
+      <div class="err">${esc(errMsg)}</div></div>`;
+  } else if (view.phase === 'replace') {
+    const r = view.replace;
+    const bench = r.bench.map((i) => mine.team[i]);
+    actions = `<div class="panel"><h2>Sostituzione</h2>
+      <p>Un tuo Pokémon è andato KO. Scegli ${r.count === 1 ? 'chi mandare in campo' : `i ${r.count} Pokémon da mandare in campo (in ordine di slot)`}:</p>
+      <div class="row">${bench.map((p) => `<div class="mon pick ${previewPick.includes(p.index) ? 'chosen' : ''}" data-rep="${p.index}">
+        ${previewPick.includes(p.index) ? `<span class="badge">${previewPick.indexOf(p.index) + 1}</span>` : ''}
+        <div class="name">${esc(p.name)} ${p.types.map(typeTag).join(' ')}</div><div class="sub">${p.hpPct}% PS</div></div>`).join('')}</div>
+      <button class="primary" id="replaceBtn" style="margin-top:8px" ${previewPick.length === r.count ? '' : 'disabled'}>Conferma</button>
+      <div class="err">${esc(errMsg)}</div></div>`;
+  } else if (view.phase === 'over') {
+    const msg = view.winner === 'me' ? 'Hai vinto! 🎉' : view.winner === 'bot' ? 'Ha vinto il bot.' : 'Pareggio.';
+    actions = `<div class="panel"><div class="banner">${msg}</div><div class="row" style="justify-content:center"><button class="primary" id="againBtn">Gioca ancora</button></div></div>`;
+  }
+  return `<div class="grid">
+    <div>
+      <div class="panel theirs">
+        <h2>Bot ${sideConditions(opp)}</h2>
+        <div class="row">${activeOf(1).map((p) => monCard(p, 1)).join('')}</div>
+        ${benchChips(opp, 1)}
+      </div>
+      ${fieldBar()}
+      <div class="panel mine">
+        <h2>Tu ${sideConditions(mine)}</h2>
+        <div class="row">${activeOf(0).map((p) => monCard(p, 0)).join('')}</div>
+        ${benchChips(mine, 0)}
+      </div>
+      <div style="margin-top:16px">${actions}</div>
+    </div>
+    <div class="panel"><h2>Cronaca</h2><div class="log">${renderLog()}</div></div>
+  </div>`;
+}
+
+function bindBattle() {
+  document.querySelectorAll('[data-opt]').forEach((el) => el.onclick = () => {
+    const slot = Number(el.dataset.slot);
+    const id = Number(el.dataset.opt);
+    choice[slot] = choice[slot] === id ? null : id;
+    render();
+  });
+  document.querySelectorAll('[data-toggle]').forEach((el) => el.onchange = () => {
+    const slot = Number(el.dataset.slot);
+    toggles[slot][el.dataset.toggle] = el.checked;
+    choice[slot] = null;
+    render();
+  });
+  document.querySelectorAll('[data-rep]').forEach((el) => el.onclick = () => {
+    const i = Number(el.dataset.rep);
+    if (previewPick.includes(i)) previewPick = previewPick.filter((x) => x !== i);
+    else if (previewPick.length < view.replace.count) previewPick.push(i);
+    render();
+  });
+  if ($('#confirmBtn')) $('#confirmBtn').onclick = () => act('/api/turn', { choice: choice.map((c) => c ?? 0) });
+  if ($('#replaceBtn')) $('#replaceBtn').onclick = async () => { const c = previewPick; previewPick = []; await act('/api/replace', { choice: c }, 'Il bot sceglie il sostituto…'); };
+  if ($('#againBtn')) $('#againBtn').onclick = newGame;
+  if ($('#hintBtn')) $('#hintBtn').onclick = async () => {
+    try {
+      const h = await api('/api/hint', undefined, 'Il motore calcola…');
+      hintHtml = `<div class="hint"><b>Il motore giocherebbe</b> (valore posizione ${h.value.toFixed(2)}):<br>${h.plays.slice(0, 3).map((p) =>
+        `${Math.round(p.probability * 100)}% · ${p.text.map(esc).join(' &amp; ')} <span class="muted">(ev ${p.expected.toFixed(2)}, peggiore ${p.worstCase.toFixed(2)})</span>`).join('<br>')}</div>`;
+      render();
+    } catch (e) { errMsg = e.message; render(); }
+  };
+}
+
+function render() {
+  const app = $('#app');
+  $('#turnInfo').textContent = view.turn ? `Turno ${view.turn}` : '';
+  $('#undoBtn').disabled = !view.canUndo;
+  if (view.phase === 'preview') { app.innerHTML = renderPreview(); bindPreview(); }
+  else { app.innerHTML = renderBattle(); bindBattle(); }
+}
+
+let teamTexts = null;
+async function newGame() {
+  previewPick = [];
+  await act('/api/new', { myTeam: teamTexts?.myTeam, oppTeam: teamTexts?.oppTeam, depth: view?.settings.depth, botStyle: view?.settings.botStyle }, 'Caricamento…');
+}
+
+$('#newBtn').onclick = newGame;
+$('#undoBtn').onclick = () => { previewPick = []; act('/api/undo', {}, 'Annullo…'); };
+
+(async () => {
+  const d = await api('/api/defaults');
+  teamTexts = { myTeam: d.myTeam, oppTeam: d.oppTeam };
+  view = await api('/api/state');
+  render();
+})();
+</script>
+</body>
+</html>
