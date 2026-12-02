@@ -28,6 +28,11 @@ export interface GameSettings {
    * (less predictable), 'best' always plays the most likely one.
    */
   botStyle: 'mix' | 'best';
+  /**
+   * Roll every chance like a real game (damage rolls, accuracy, crits, secondary effects, flinch,
+   * paralysis, sleep, Speed ties). Off: turns are resolved in expectation, like the search does.
+   */
+  random: boolean;
 }
 
 export interface TurnRecord {
@@ -108,7 +113,7 @@ export class Game {
     this.myTeam = mine.team;
     this.oppTeam = applyStatSystem(parseTeamRaw(oppText), this.system).team;
     if (this.myTeam.length < 2 || this.oppTeam.length < 2) throw new Error('Each team needs at least 2 Pokémon');
-    this.settings = { depth: 2, botStyle: 'mix', ...settings };
+    this.settings = { depth: 2, botStyle: 'mix', random: true, ...settings };
   }
 
   private get tera() {
@@ -253,7 +258,7 @@ export class Game {
       theirs: ([0, 1] as SlotID[]).filter((slot) => activePokemon(s, 1, slot)).map((slot) => describeAction(s, 1, slot, theirs[slot])),
       log,
     };
-    const next = resolveTurn(s, [mine, theirs], { replace: 'none', log });
+    const next = resolveTurn(s, [mine, theirs], { replace: 'none', log, rng: this.settings.random ? this.rng : undefined });
     settleFaints(next);
     this.state = next;
     this.rec = undefined;

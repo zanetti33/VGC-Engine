@@ -1,7 +1,7 @@
 /**
  * Local web interface to play against the engine.
  *
- *   npm run play -- [my-team] [opp-sheet] [--port 3000] [--depth 2] [--best]
+ *   npm run play -- [my-team] [opp-sheet] [--port 3000] [--depth 2] [--best] [--no-luck]
  *
  * Then open http://localhost:3000. Plain node:http, no extra dependencies.
  */
@@ -24,14 +24,19 @@ const flag = (name: string) => {
 };
 const port = Number(flag('--port') ?? process.env.PORT ?? 3000);
 const depth = Number(flag('--depth') ?? 2);
-const bestIdx = args.indexOf('--best');
-if (bestIdx >= 0) args.splice(bestIdx, 1);
+const takeFlag = (name: string) => {
+  const i = args.indexOf(name);
+  if (i >= 0) args.splice(i, 1);
+  return i >= 0;
+};
+const best = takeFlag('--best');
+const noLuck = takeFlag('--no-luck');
 const [teamFile = join(root, 'examples/champions-team.txt'), oppFile = join(root, 'examples/champions-opp-sheet.txt')] = args;
 
 const defaults = {
   myTeam: readFileSync(teamFile, 'utf8'),
   oppTeam: readFileSync(oppFile, 'utf8'),
-  settings: { depth, botStyle: bestIdx >= 0 ? 'best' : 'mix' } as GameSettings,
+  settings: { depth, botStyle: best ? 'best' : 'mix', random: !noLuck } as GameSettings,
 };
 
 let game = new Game(defaults.myTeam, defaults.oppTeam, defaults.settings);
@@ -58,6 +63,7 @@ const routes: Record<string, (body: Record<string, unknown>) => unknown> = {
     const settings: Partial<GameSettings> = {};
     if (b.depth !== undefined) settings.depth = Math.max(1, Math.min(3, Number(b.depth)));
     if (b.botStyle === 'best' || b.botStyle === 'mix') settings.botStyle = b.botStyle;
+    if (typeof b.random === 'boolean') settings.random = b.random;
     game = new Game(String(b.myTeam ?? defaults.myTeam), String(b.oppTeam ?? defaults.oppTeam), { ...defaults.settings, ...settings });
     return game.view();
   },

@@ -210,6 +210,7 @@ function renderPreview() {
       <button id="clearPickBtn">Azzera</button>
       <label>Profondità del bot <select id="depthSel">${[1, 2, 3].map((d) => `<option ${d === view.settings.depth ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
       <label>Stile <select id="styleSel"><option value="mix" ${view.settings.botStyle === 'mix' ? 'selected' : ''}>misto (imprevedibile)</option><option value="best" ${view.settings.botStyle === 'best' ? 'selected' : ''}>sempre la mossa migliore</option></select></label>
+      <label title="Tiri di danno, precisione, brutti colpi, effetti secondari, tentennamento, paralisi, sonno, parità di Velocità"><input type="checkbox" id="randomChk" ${view.settings.random ? 'checked' : ''}> Casualità come in gara</label>
     </div>
     ${hintHtml}
     <div class="err">${esc(errMsg)}</div>
@@ -248,9 +249,10 @@ function bindPreview() {
       $('#usePreviewHint').onclick = () => { previewPick = [...h.bring]; render(); };
     } catch (e) { errMsg = e.message; render(); }
   };
-  const syncSettings = () => act('/api/new', { myTeam: $('#myText').value, oppTeam: $('#oppText').value, depth: Number($('#depthSel').value), botStyle: $('#styleSel').value }, 'Caricamento…');
+  const syncSettings = () => act('/api/new', { myTeam: $('#myText').value, oppTeam: $('#oppText').value, depth: Number($('#depthSel').value), botStyle: $('#styleSel').value, random: $('#randomChk').checked }, 'Caricamento…');
   $('#depthSel').onchange = syncSettings;
   $('#styleSel').onchange = syncSettings;
+  $('#randomChk').onchange = syncSettings;
   $('#loadTeamsBtn').onclick = () => { previewPick = []; syncSettings(); };
   if (teamTexts) { $('#myText').value = teamTexts.myTeam; $('#oppText').value = teamTexts.oppTeam; }
   $('#myText').oninput = () => (teamTexts.myTeam = $('#myText').value);
@@ -399,7 +401,7 @@ function render() {
 let teamTexts = null;
 async function newGame() {
   previewPick = [];
-  await act('/api/new', { myTeam: teamTexts?.myTeam, oppTeam: teamTexts?.oppTeam, depth: view?.settings.depth, botStyle: view?.settings.botStyle }, 'Caricamento…');
+  await act('/api/new', { myTeam: teamTexts?.myTeam, oppTeam: teamTexts?.oppTeam, depth: view?.settings.depth, botStyle: view?.settings.botStyle, random: view?.settings.random }, 'Caricamento…');
 }
 
 $('#newBtn').onclick = newGame;

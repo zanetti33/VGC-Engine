@@ -157,7 +157,8 @@ function inflict(p: BattlePokemon, status: Status) {
  * Chance that a Pokémon gets to act this turn because of its status. Sleep lasts 1-3 turns, so on
  * the k-th attempt after falling asleep the chance of being awake is (k-1)/3.
  */
-function statusActChance(p: BattlePokemon, data: MoveData): number {
+function statusActChance(p: BattlePokemon, data: MoveData, ctx?: TurnContext): number {
+  if (ctx?.rng) return statusActRandom(p, data, ctx);
   if (p.status === 'slp') {
     if (data.id === 'sleeptalk') return 1;
     p.sleepTurns += 1;
@@ -168,6 +169,46 @@ function statusActChance(p: BattlePokemon, data: MoveData): number {
   if (p.status === 'frz') return 0.2;
   if (p.status === 'par') return 0.75;
   return 1;
+}
+
+/**
+ * Random-mode version (a real game): sleep lasts 1-3 turns, so after k-1 failed attempts the
+ * Pokémon wakes on attempt k with chance 1/3, 1/2, 1 (k = 2, 3, 4); a frozen Pokémon thaws 20% of
+ * the time; a paralysed one is fully paralysed 25% of the time.
+ */
+function statusActRandom(p: BattlePokemon, data: MoveData, ctx: TurnContext): number {
+  if (p.status === 'slp') {
+    if (data.id === 'sleeptalk') return 1;
+    p.sleepTurns += 1;
+    const wake = p.sleepTurns <= 1 ? 0 : 1 / (5 - p.sleepTurns);
+    if (ctx.roll(wake)) {
+      p.status = undefined;
+      p.sleepTurns = 0;
+      ctx.say(`${nameOf(p)} woke up!`);
+      return 1;
+    }
+    return 0;
+  }
+  if (p.status === 'frz') {
+    if (ctx.roll(0.2) || data.flags.defrost) {
+      p.status = undefined;
+      ctx.say(`${nameOf(p)} thawed out!`);
+      return 1;
+    }
+    return 0;
+  }
+  if (p.status === 'par') return ctx.roll(0.75) ? 1 : 0;
+  return 1;
+}
+
+/** Critical-hit chance (Gen 7+ stages: 1/24, 1/8, 1/2, always). */
+function critChance(attacker: BattlePokemon, target: BattlePokemon, data: MoveData): number {
+  if (['Battle Armor', 'Shell Armor'].includes(target.set.ability ?? '')) return 0;
+  if (data.willCrit) return 1;
+  let stage = (data.critRatio ?? 1) - 1;
+  if (attacker.set.item === 'Scope Lens' || attacker.set.item === 'Razor Claw') stage += 1;
+  if (attacker.set.ability === 'Super Luck') stage += 1;
+  return [1 / 24, 1 / 8, 1 / 2, 1][Math.min(3, stage)];
 }
 
 const WEATHER_MOVES: Record<string, Weather> = { raindance: 'Rain', sunnyday: 'Sun', sandstorm: 'Sand', snowscape: 'Snow', snow: 'Snow' };
@@ -190,6 +231,8 @@ interface Mover {
   slot: SlotID;
   index: number;
   action: MoveAction;
+  /** Random-mode Speed tie breaker. */
+  tiebreak?: number;
 }
 
 interface WeightedTarget {
@@ -214,7 +257,19 @@ class TurnContext {
   wideGuard: [number, number] = [0, 0];
   quickGuard: [number, number] = [0, 0];
   redirect: [Redirect | undefined, Redirect | undefined] = [undefined, undefined];
-  constructor(public log?: string[]) {}
+  constructor(
+    public log?: string[],
+    /** Random source: when set, every chance is rolled like in a real game instead of averaged. */
+    public rng?: () => number,
+  ) {}
+  /** In random mode, 1 with probability p and 0 otherwise; in expectation mode, p itself. */
+  chance(p: number): number {
+    if (!this.rng || p <= 0 || p >= 1) return Math.max(0, Math.min(1, p));
+    return this.rng() < p ? 1 : 0;
+  }
+  roll(p: number): boolean {
+    return this.chance(p) >= 0.5;
+  }
   say(msg: string) {
     this.log?.push(msg);
   }
@@ -246,11 +301,17 @@ export interface ResolveOptions {
   replace?: 'auto' | 'none';
   /** Collect a human-readable account of the turn (for explaining a recommendation). */
   log?: string[];
+  /**
+   * Random source (0 <= x < 1). When given, the turn is played like a real game: damage rolls,
+   * accuracy, critical hits, secondary effects, flinch, paralysis, sleep and freeze, Protect
+   * chains and Speed ties are all rolled, and every Pokémon either faints or does not.
+   */
+  rng?: () => number;
 }
 
 export function resolveTurn(input: BattleState, actions: [JointAction, JointAction], opts: ResolveOptions = {}): BattleState {
   const s = cloneState(input);
-  const ctx = new TurnContext(opts.log);
+  const ctx = new TurnContext(opts.log, opts.rng);
   const startedActive = new Set<string>();
   for (const side of [0, 1] as SideID[])
     for (const slot of [0, 1] as SlotID[]) {
@@ -292,7 +353,7 @@ export function resolveTurn(input: BattleState, actions: [JointAction, JointActi
       const index = s.sides[side].active[slot];
       if (a.kind !== 'move' || index === null) continue;
       if (!isUp(s.sides[side].team[index])) continue;
-      pending.push({ side, slot, index, action: a });
+      pending.push({ side, slot, index, action: a, tiebreak: ctx.rng ? ctx.rng() : undefined });
     }
 
   // Gen 8+ recalculates Speed after every action (Tailwind, Icy Wind and friends take effect at once).
@@ -323,6 +384,7 @@ function before(s: BattleState, a: Mover, b: Mover): boolean {
   const kb = orderKey(s, b);
   if (ka.priority !== kb.priority) return ka.priority > kb.priority;
   if (ka.speed !== kb.speed) return s.field.trickRoom > 0 ? ka.speed < kb.speed : ka.speed > kb.speed;
+  if (a.tiebreak !== undefined && b.tiebreak !== undefined) return a.tiebreak > b.tiebreak;
   return a.side > b.side;
 }
 
@@ -364,13 +426,13 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
   ctx.moved.add(p.id);
   const flinched = ctx.flinch.get(p.id) ?? 0;
   const statusBefore = p.status;
-  const act = p.alive * (1 - flinched) * statusActChance(p, data);
+  const act = p.alive * (1 - flinched) * statusActChance(p, data, ctx);
   const notes = [p.alive < 0.995 ? `${pct(p.alive)} to still be standing` : '', flinched > 0.005 ? `${pct(flinched)} flinched` : '']
     .filter(Boolean)
     .join(', ');
   ctx.say(`${nameOf(p)} uses ${info.name}${notes ? ` (${notes})` : ''}`);
   if (act <= 0) {
-    const why = flinched >= 0.995 ? 'flinched' : statusBefore === 'slp' ? 'is asleep' : statusBefore === 'frz' ? 'is frozen' : 'cannot act';
+    const why = flinched >= 0.995 ? 'flinched' : statusBefore === 'slp' ? 'is asleep' : statusBefore === 'frz' ? 'is frozen' : statusBefore === 'par' ? 'is fully paralyzed' : 'cannot act';
     ctx.say(`  ...but it ${why}`);
     return;
   }
@@ -397,7 +459,8 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
 
   // Protection and other moves that only matter for the rest of the turn.
   if (info.isProtect) {
-    const chance = act * (p.protectedLastTurn ? 1 / 3 : 1);
+    const chance = act * ctx.chance(p.protectedLastTurn ? 1 / 3 : 1);
+    if (ctx.rng && chance < 0.5) ctx.say('  ...but it fails');
     ctx.protecting.set(p.id, { chance, kind: data.id });
     if (chance >= 0.5) ctx.protectedNow.add(p.id);
     return;
@@ -477,7 +540,11 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
     }
     // Psychic Terrain stops priority moves into grounded foes.
     if (!ally && priority > 0 && s.field.terrain === 'Psychic' && isGrounded(t, s)) continue;
-    const hit = act * w * accuracy(s, p, t, data) * (1 - blocked);
+    const hit = act * w * ctx.chance(accuracy(s, p, t, data)) * (1 - blocked);
+    if (ctx.rng && hit <= 0 && blocked <= 0 && act * w > 0) {
+      ctx.say(`  → ${nameOf(t)} avoids the attack`);
+      continue;
+    }
     if (hit <= 0) {
       if (blocked > 0) ctx.say(`  → ${nameOf(t)} is protected`);
       continue;
@@ -502,32 +569,65 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
       continue;
     }
 
-    const dmg = damage(s, m.side, p, t, m.action.move, {
-      helpingHand: (ctx.helped.get(p.id) ?? 0) >= 0.5,
-      multipleTargets: info.isSpread ? targets.length > 1 : undefined,
-    });
-    if (dmg.max <= 0) {
-      ctx.say(`  → ${nameOf(t)}: no effect`);
-      continue;
-    }
-    anyHit = Math.max(anyHit, hit);
+    let mean: number;
+    if (ctx.rng) {
+      // A real hit: one critical-hit roll and one of the 16 damage rolls.
+      const crit = ctx.roll(critChance(p, t, data));
+      const dmg = damage(s, m.side, p, t, m.action.move, {
+        helpingHand: (ctx.helped.get(p.id) ?? 0) >= 0.5,
+        multipleTargets: info.isSpread ? targets.length > 1 : undefined,
+        crit: crit || undefined,
+      });
+      if (dmg.max <= 0) {
+        ctx.say(`  → ${nameOf(t)}: no effect`);
+        continue;
+      }
+      anyHit = 1;
+      let dealt = dmg.rolls[Math.floor(ctx.rng() * dmg.rolls.length)];
+      const sash = t.hp >= t.stats.hp && !data.multihit && (t.set.item === 'Focus Sash' || t.set.ability === 'Sturdy');
+      let held = false;
+      if (sash && dealt >= t.hp) {
+        dealt = t.hp - 1;
+        held = true;
+        if (t.set.item === 'Focus Sash') loseItem(t);
+      }
+      dealt = Math.min(dealt, t.hp);
+      const notes = [crit ? 'critical hit!' : '', held ? 'hung on with Focus Sash/Sturdy' : ''].filter(Boolean).join(', ');
+      ctx.say(`  → ${nameOf(t)}: lost ${((100 * dealt) / t.stats.hp).toFixed(1)}%${notes ? ` (${notes})` : ''}`);
+      t.hp = Math.max(0, t.hp - dealt);
+      if (t.hp <= 0) {
+        t.alive = 0;
+        ctx.say(`  ${nameOf(t)} fainted!`);
+      }
+      mean = dealt;
+    } else {
+      const dmg = damage(s, m.side, p, t, m.action.move, {
+        helpingHand: (ctx.helped.get(p.id) ?? 0) >= 0.5,
+        multipleTargets: info.isSpread ? targets.length > 1 : undefined,
+      });
+      if (dmg.max <= 0) {
+        ctx.say(`  → ${nameOf(t)}: no effect`);
+        continue;
+      }
+      anyHit = Math.max(anyHit, hit);
 
-    // Focus Sash and Sturdy keep a full-HP Pokémon at 1 HP against a single hit.
-    let rolls = dmg.rolls;
-    const sash = t.hp >= t.stats.hp && !data.multihit && (t.set.item === 'Focus Sash' || t.set.ability === 'Sturdy');
-    if (sash) rolls = rolls.map((r) => Math.min(r, t.hp - 1));
-    const mean = rolls.reduce((a, b) => a + b, 0) / rolls.length;
-    const pKo = koChance(rolls, t.hp);
-    if (sash && hit >= 0.5 && dmg.max >= t.hp && t.set.item === 'Focus Sash') loseItem(t);
-    const lo = Math.min(...rolls) / t.stats.hp;
-    const hi = Math.max(...rolls) / t.stats.hp;
-    const extras = [hit < 0.995 ? `${pct(hit)} to land` : '', pKo > 0 ? `${pct(pKo)} KO` : '', sash && dmg.max >= t.hp ? 'Sash/Sturdy holds' : '']
-      .filter(Boolean)
-      .join(', ');
-    ctx.say(`  → ${nameOf(t)}: ${(lo * 100).toFixed(1)}-${(hi * 100).toFixed(1)}%${extras ? ` (${extras})` : ''}`);
-    t.alive *= 1 - hit * pKo;
-    t.hp = Math.max(0, t.hp - hit * mean);
-    if (t.hp <= 0) t.alive = 0;
+      // Focus Sash and Sturdy keep a full-HP Pokémon at 1 HP against a single hit.
+      let rolls = dmg.rolls;
+      const sash = t.hp >= t.stats.hp && !data.multihit && (t.set.item === 'Focus Sash' || t.set.ability === 'Sturdy');
+      if (sash) rolls = rolls.map((r) => Math.min(r, t.hp - 1));
+      mean = rolls.reduce((a, b) => a + b, 0) / rolls.length;
+      const pKo = koChance(rolls, t.hp);
+      if (sash && hit >= 0.5 && dmg.max >= t.hp && t.set.item === 'Focus Sash') loseItem(t);
+      const lo = Math.min(...rolls) / t.stats.hp;
+      const hi = Math.max(...rolls) / t.stats.hp;
+      const extras = [hit < 0.995 ? `${pct(hit)} to land` : '', pKo > 0 ? `${pct(pKo)} KO` : '', sash && dmg.max >= t.hp ? 'Sash/Sturdy holds' : '']
+        .filter(Boolean)
+        .join(', ');
+      ctx.say(`  → ${nameOf(t)}: ${(lo * 100).toFixed(1)}-${(hi * 100).toFixed(1)}%${extras ? ` (${extras})` : ''}`);
+      t.alive *= 1 - hit * pKo;
+      t.hp = Math.max(0, t.hp - hit * mean);
+      if (t.hp <= 0) t.alive = 0;
+    }
 
     if (data.flags.contact && p.set.item !== 'Protective Pads' && p.set.ability !== 'Long Reach') {
       if (t.set.item === 'Rocky Helmet') p.hp -= (hit * p.stats.hp) / 6;
@@ -550,21 +650,27 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
     if (!ctx.moved.has(t.id)) {
       const f = data.id === 'fakeout' ? 1 : info.flinchChance;
       if (f > 0 && !shielded && t.set.ability !== 'Inner Focus') {
-        ctx.flinch.set(t.id, 1 - (1 - (ctx.flinch.get(t.id) ?? 0)) * (1 - hit * f));
+        ctx.flinch.set(t.id, 1 - (1 - (ctx.flinch.get(t.id) ?? 0)) * (1 - hit * ctx.chance(f)));
       }
     }
     const sec = data.secondary;
     if (sec && !shielded) {
       const chance = ((sec.chance ?? 100) / 100) * (p.set.ability === 'Serene Grace' ? 2 : 1);
-      if (sec.boosts && chance >= 1 && hit >= 0.5) applyBoosts(t, sec.boosts, true);
-      if (sec.status && hit * chance >= 0.5 && !statusImmune(s, t, sec.status as Status, data.id)) inflict(t, sec.status as Status);
+      // Expectation mode keeps only sure (or likely) effects; random mode rolls each one.
+      const fires = ctx.rng ? hit >= 0.5 && ctx.roll(chance) : undefined;
+      if (sec.boosts && (fires ?? (chance >= 1 && hit >= 0.5)) && isUp(t)) applyBoosts(t, sec.boosts, true);
+      if (sec.status && (fires ?? hit * chance >= 0.5) && isUp(t) && !statusImmune(s, t, sec.status as Status, data.id)) {
+        inflict(t, sec.status as Status);
+        if (ctx.rng) ctx.say(`  → ${nameOf(t)} gets ${sec.status}`);
+      }
     }
   }
 
   if (anyHit > 0 && info.category !== 'Status') {
     if (p.set.item === 'Life Orb' && p.set.ability !== 'Magic Guard' && p.set.ability !== 'Sheer Force') p.hp -= (anyHit * p.stats.hp) / 10;
     if (data.self?.boosts && act >= 0.5) applyBoosts(p, data.self.boosts);
-    if (data.secondary?.self?.boosts && (data.secondary.chance ?? 100) >= 100 && act >= 0.5) applyBoosts(p, data.secondary.self.boosts);
+    if (data.secondary?.self?.boosts && act >= 0.5 && (ctx.rng ? anyHit >= 0.5 && ctx.roll((data.secondary.chance ?? 100) / 100) : (data.secondary.chance ?? 100) >= 100))
+      applyBoosts(p, data.secondary.self.boosts);
   }
   if (data.selfdestruct === 'always' && targets.length > 0) {
     p.alive *= 1 - act;

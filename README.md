@@ -106,7 +106,7 @@ Open http://localhost:3000. You play your full team, the engine plays the open t
 
 "Annulla" undoes the last turn or replacement. Bot depth (1-3) and style (mixed strategy or always its top play, `--best`) can be changed before the game, and you can paste other teams (Showdown export or CSV).
 
-Turns are resolved with the same expected-value simulation as the search: a Pokémon with less than a 50% chance of still standing faints, damage is the mean roll, so there is no luck yet.
+Turns are played like a real game: every chance is rolled (one of the 16 damage rolls, accuracy, critical hits, secondary effects such as burns or stat drops, flinch, full paralysis, sleep lasting 1-3 turns, thawing, Protect chains and Speed ties). Untick "Casualità come in gara" (or pass `--no-luck`) to resolve turns in expectation instead, like the search does. The engine still plans with the expected-value simulation; `resolveTurn(state, actions, { rng })` is the random version.
 
 ### Team preview (`--preview`)
 
