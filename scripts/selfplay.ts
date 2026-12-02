@@ -6,6 +6,7 @@
  */
 import { readFileSync } from 'node:fs';
 import { applyStatSystem } from '../src/format.js';
+import { latestRegulation, setActiveRegulation } from '../src/regulation/index.js';
 import { parseTeamRaw } from '../src/parse/index.js';
 import { buildBoard } from '../src/battle/setup.js';
 import { applyReplacements, needsReplacement } from '../src/battle/replace.js';
@@ -20,6 +21,9 @@ const maxTurns = Number(turnsArg ?? 20);
 const mine = applyStatSystem(parseTeamRaw(readFileSync(teamFile, 'utf8')));
 const system = mine.system;
 const opp = applyStatSystem(parseTeamRaw(readFileSync(oppFile, 'utf8')), system).team;
+const reg = system === 'sp' ? latestRegulation('champions') : undefined;
+setActiveRegulation(reg);
+if (reg) console.log(`Regulation: ${reg.name}`);
 
 const pv = recommendPreview(mine.team, opp, { statSystem: system });
 const myBring = pv.bring.map((i) => mine.team[i].species);

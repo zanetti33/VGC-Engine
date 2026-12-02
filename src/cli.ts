@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { buildBoard, type BoardInput } from './battle/setup.js';
 import { validateTeam } from './data.js';
+import { latestRegulation, loadRegulation, setActiveRegulation, type Regulation } from './regulation/index.js';
+import { checkLegality } from './regulation/validate.js';
 import { applyStatSystem, type StatSystem } from './format.js';
 import { parseTeamRaw } from './parse/index.js';
 import { needsReplacement } from './battle/replace.js';
@@ -29,6 +31,10 @@ Options:
   --no-mega         Do not consider Mega Evolution (on by default when a Mega Stone is held)
   --stats <system>  auto | ev | sp. "sp" = Pokémon Champions Stat Points (32 per stat, 66 total).
                     auto (default) detects Stat Points from my team sheet.
+  --reg <id>        Regulation to play under: auto (default) | none | an id in data/regulations
+                    (e.g. champions-reg-m-d) | a .json path. auto = the newest Champions
+                    regulation when the team uses Stat Points. Applies the game's move changes,
+                    status rules and a legality check (warnings only).
   --depth <n>       Turns to look ahead (default 1; 2-3 is practical)
   --width <n>       Candidate plays per side at deeper turns (default 5)
   --root-width <n>  Candidate plays per side kept at this turn when depth > 1 (default 8)
@@ -38,6 +44,17 @@ Options:
   --json            Print machine-readable JSON
   --help, -h        Show this help
 `;
+
+function pickRegulation(arg: string, system: StatSystem): Regulation | undefined {
+  if (arg === 'none') return undefined;
+  if (arg === 'auto') return system === 'sp' ? latestRegulation('champions') : undefined;
+  try {
+    return loadRegulation(arg);
+  } catch (e) {
+    console.error(e instanceof Error ? e.message : e);
+    process.exit(1);
+  }
+}
 
 function main() {
   const { values } = parseArgs({
@@ -54,6 +71,7 @@ function main() {
       tera: { type: 'boolean', default: false },
       mega: { type: 'boolean', default: true },
       stats: { type: 'string', default: 'auto' },
+      reg: { type: 'string', default: 'auto' },
       calcs: { type: 'boolean', default: false },
       top: { type: 'string', default: '5' },
       depth: { type: 'string', default: '1' },
@@ -81,6 +99,15 @@ function main() {
   if (problems.length) {
     console.error('Team sheet problems:\n  ' + problems.join('\n  '));
     process.exit(1);
+  }
+  const reg = pickRegulation(values.reg!, system);
+  setActiveRegulation(reg);
+  if (reg) {
+    const legality = [...checkLegality(myTeam, reg, 'my team'), ...checkLegality(oppTeam, reg, 'opponent')];
+    if (!values.json) {
+      console.error(`Regulation: ${reg.name} (data from Showdown ${reg.source.ref.slice(0, 12)}, ${reg.source.fetchedAt.slice(0, 10)})`);
+      if (legality.length) console.error('Legality warnings:\n  ' + legality.join('\n  '));
+    }
   }
 
   if (values.preview) {

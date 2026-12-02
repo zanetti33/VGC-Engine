@@ -1,5 +1,6 @@
 import { calculate, Field, Move, Pokemon, Side } from '@smogon/calc';
-import { GEN } from '../data.js';
+import { GEN, moveOverride } from '../data.js';
+import { onRegulationChange } from '../regulation/index.js';
 import { ruinFlags } from '../battle/abilities.js';
 import type { BattlePokemon, BattleState, SideID } from '../battle/state.js';
 
@@ -86,6 +87,8 @@ function cacheKey(state: BattleState, atkSide: SideID, a: BattlePokemon, d: Batt
   ].join('|');
 }
 
+onRegulationChange(() => cache.clear());
+
 export function clearDamageCache() {
   cache.clear();
 }
@@ -112,7 +115,13 @@ export function damage(
     attackerSide: calcSide(state, atkSide, { isHelpingHand: !!ctx.helpingHand }),
     defenderSide: calcSide(state, defSide),
   });
-  const move = new Move(GEN, moveName, { isCrit: ctx.crit });
+  const o = moveOverride(moveName);
+  const overrides = o
+    ? Object.fromEntries(
+        Object.entries({ basePower: o.basePower, type: o.type, category: o.category, flags: o.flags }).filter(([, v]) => v !== undefined),
+      )
+    : undefined;
+  const move = new Move(GEN, moveName, { isCrit: ctx.crit, ...(overrides && Object.keys(overrides).length ? { overrides: overrides as never } : {}) });
   const result = calculate(GEN, toCalcPokemon(attacker), toCalcPokemon(defender), move, field);
   const raw = result.damage;
   let rolls: number[];

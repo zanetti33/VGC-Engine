@@ -1,6 +1,7 @@
 import { damage, koChance } from '../calc/damage.js';
 import { dex, megaForme, moveData, moveInfo } from '../data.js';
 import type { BoostID } from '../types.js';
+import { mechanics } from '../regulation/mechanics.js';
 import { onSwitchIn, setTerrain, setWeather } from './abilities.js';
 import type { Action, JointAction, SlotRef } from './actions.js';
 import { applyReplacements, greedyReplacement, needsReplacement } from './replace.js';
@@ -153,20 +154,24 @@ function inflict(p: BattlePokemon, status: Status) {
   p.toxicCounter = 0;
 }
 
-/**
- * Chance that a Pokémon gets to act this turn because of its status. Sleep lasts 1-3 turns, so on
- * the k-th attempt after falling asleep the chance of being awake is (k-1)/3.
- */
+/** Chance that a Pokémon gets to act this turn because of its status (see regulation/mechanics.ts). */
 function statusActChance(p: BattlePokemon, data: MoveData): number {
+  const mech = mechanics();
   if (p.status === 'slp') {
     if (data.id === 'sleeptalk') return 1;
     p.sleepTurns += 1;
-    const awake = Math.min(1, (p.sleepTurns - 1) / 3);
-    if (p.sleepTurns >= 4) p.status = undefined;
+    const awake = mech.awakeChance(p.sleepTurns);
+    if (p.sleepTurns >= mech.sleepMaxAttempts) p.status = undefined;
     return awake;
   }
-  if (p.status === 'frz') return 0.2;
-  if (p.status === 'par') return 0.75;
+  if (p.status === 'frz') {
+    if (data.flags.defrost) return 1;
+    p.sleepTurns += 1; // shared "turns in this status" counter
+    const thaw = mech.thawChance(p.sleepTurns);
+    if (p.sleepTurns >= mech.freezeMaxAttempts) p.status = undefined;
+    return thaw;
+  }
+  if (p.status === 'par') return 1 - mech.fullParalysis;
   return 1;
 }
 
