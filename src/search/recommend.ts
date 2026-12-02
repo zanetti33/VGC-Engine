@@ -3,7 +3,7 @@ import { activePokemon, computeStats, type BattleState, type SideID, cloneState 
 import type { Spread } from '../types.js';
 import { applyReplacements, replacementChoices } from '../battle/replace.js';
 import { effectiveSpeed } from '../battle/turn.js';
-import { cellValue, lookaheadMatrix, nodeValue, type SearchStats } from './lookahead.js';
+import { cellValue, lookaheadMatrix, nodeValue, type LookaheadOptions, type SearchStats } from './lookahead.js';
 import type { Evaluator } from '../eval/evaluate.js';
 import { maximin, solveZeroSum } from './nash.js';
 
@@ -34,6 +34,9 @@ export interface RecommendOptions {
   chanceSeed?: number;
   /** Actions kept per slot when pruning below the root (see LookaheadOptions.slotWidth). */
   slotWidth?: number;
+  /** Learned policy prior for pruning below the root (see LookaheadOptions.policy). */
+  policy?: LookaheadOptions['policy'];
+  policyKeep?: number;
 }
 
 export interface ScoredPlay {
@@ -153,6 +156,8 @@ export function recommend(state: BattleState, opts: RecommendOptions = {}): Reco
       chance: opts.chance,
       chanceSeed: opts.chanceSeed,
       slotWidth: opts.slotWidth,
+      policy: opts.policy,
+      policyKeep: opts.policyKeep,
     };
     matrix = rows.map(() => new Array(cols.length).fill(0));
     // Deeper turns are searched on the most likely spread scenario only (unless hedgeDeep is set):

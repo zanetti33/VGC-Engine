@@ -1,0 +1,47 @@
+Blaziken @ Blazikenite
+Ability: Speed Boost
+Adamant Nature
+- Detect
+- Flare Blitz
+- Close Combat
+- Rock Slide
+
+Torkoal @ Charcoal
+Ability: Drought
+Quiet Nature
+- Eruption
+- Weather Ball
+- Helping Hand
+- Protect
+
+Primarina @ Life Orb
+Ability: Liquid Voice
+Quiet Nature
+- Protect
+- Hyper Voice
+- Moonblast
+- Aqua Jet
+
+Venusaur @ Focus Sash
+Ability: Chlorophyll
+Modest Nature
+- Leaf Storm
+- Sludge Bomb
+- Sleep Powder
+- Protect
+
+Farigiraf @ Sitrus Berry
+Ability: Armor Tail
+Bold Nature
+- Thunderbolt
+- Helping Hand
+- Psychic Noise
+- Trick Room
+
+Kingambit @ Chople Berry
+Ability: Defiant
+Adamant Nature
+- Protect
+- Kowtow Cleave
+- Sucker Punch
+- Iron Head

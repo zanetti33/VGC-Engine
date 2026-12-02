@@ -1,3 +1,4 @@
+import type { PolicyPrior } from '../nn/policy.js';
 import { activePokemon, isUp, type BattleState, type SideID } from '../battle/state.js';
 import { applyReplacements, needsReplacement } from '../battle/replace.js';
 import { buildBoard } from '../battle/setup.js';
@@ -29,6 +30,9 @@ export interface Agent {
   rootWidth?: number;
   chance?: number;
   slotWidth?: number;
+  /** Learned policy prior for pruning (prior=nn). */
+  policy?: PolicyPrior;
+  policyKeep?: number;
   evaluator?: Evaluator;
   /** 'matrix' = pruned matrix-game look-ahead (default); 'mcts' = Monte Carlo tree search. */
   search?: 'matrix' | 'mcts';
@@ -102,6 +106,8 @@ export function searchOptions(agent: Agent, s: BattleState, tera: boolean, seed:
     rootWidth: agent.rootWidth,
     chance: agent.chance,
     slotWidth: agent.slotWidth,
+    policy: agent.policy,
+    policyKeep: agent.policyKeep,
     chanceSeed: seed,
     evaluator: agent.evaluator,
     switches: true,
@@ -120,6 +126,10 @@ export interface Decision {
   action: JointAction;
   /** What the agent expected the opponent to play (for its opponent model). */
   expected?: { cols: JointAction[]; col: number[] };
+  /** The search's value of the position, from side 0's view (matrix search only). */
+  value?: number;
+  /** The search's root candidates and equilibrium strategy, from the deciding side's view. */
+  strategy?: { rows: JointAction[]; row: number[] };
 }
 
 export function decide(
@@ -134,6 +144,8 @@ export function decide(
 ): Decision {
   let list: { probability: number; action: JointAction }[];
   let expected: Decision['expected'];
+  let value: number | undefined;
+  let strategy: Decision['strategy'];
   if (agent.search === 'mcts') {
     const o = {
       iterations: agent.iterations ?? (agent.timeMs ? 1e9 : 2000),
@@ -149,6 +161,7 @@ export function decide(
     list = r.plays[side];
   } else {
     const rec = recommend(s, searchOptions(agent, s, tera, seed));
+    value = rec.value;
     const g = rec.game;
     // The matrix is from side 0's view: side 1 sees it transposed and negated.
     const view: Recommendation =
@@ -156,14 +169,15 @@ export function decide(
         ? rec
         : { ...rec, game: { rows: g.cols, cols: g.rows, row: g.col, col: g.row, matrix: g.cols.map((_, j) => g.rows.map((__, i) => -g.matrix[i][j])) } };
     expected = { cols: view.game.cols, col: view.game.col };
+    strategy = { rows: view.game.rows, row: view.game.row };
     list = model && agent.exploit ? model.adjust(view) : view.game.rows.map((a, i) => ({ action: a, probability: view.game.row[i] }));
     if (agent.style === 'best') {
       const order = side === 0 ? rec.plays : rec.opponent;
-      if (!(model && agent.exploit)) return { action: order[0].action, expected };
+      if (!(model && agent.exploit)) return { action: order[0].action, expected, value, strategy };
     }
   }
-  if (agent.style === 'best') return { action: [...list].sort((a, b) => b.probability - a.probability)[0].action, expected };
-  return { action: sample(list.map((p) => ({ probability: p.probability, v: p.action })), rng), expected };
+  if (agent.style === 'best') return { action: [...list].sort((a, b) => b.probability - a.probability)[0].action, expected, value, strategy };
+  return { action: sample(list.map((p) => ({ probability: p.probability, v: p.action })), rng), expected, value, strategy };
 }
 
 const left = (s: BattleState, side: SideID) => s.sides[side].team.filter(isUp).length;

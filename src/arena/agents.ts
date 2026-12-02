@@ -1,3 +1,5 @@
+import { valueNetEvaluator } from '../nn/value.js';
+import { policyPrior } from '../nn/policy.js';
 import { evaluate, type Evaluator } from '../eval/evaluate.js';
 import { FEATURES, linearEvaluator } from '../eval/features.js';
 import { threatEvaluator } from '../eval/threat.js';
@@ -29,6 +31,8 @@ export function parseAgent(spec: string): Agent {
     else if (k === 'root') agent.rootWidth = Number(v);
     else if (k === 'chance') agent.chance = Number(v);
     else if (k === 'slot') agent.slotWidth = Number(v);
+    else if (k === 'prior') agent.policy = policyPrior(v === 'nn' ? undefined : v.replace(/^nn:/, ''));
+    else if (k === 'pkeep') agent.policyKeep = Number(v);
     else if (k === 'exploit') agent.exploit = v !== '0' && v !== 'false';
     else if (k === 'search') agent.search = v === 'mcts' ? 'mcts' : 'matrix';
     else if (k === 'iter') agent.iterations = Number(v);
@@ -39,6 +43,9 @@ export function parseAgent(spec: string): Agent {
     else if (k.startsWith('w.')) {
       // Linear evaluation: the current weights with some changed, e.g. "w.speed=0.03,w.alive=0.7".
       overrides[k.slice(2)] = Number(v);
+    } else if (k === 'eval' && (v === 'nn' || v.startsWith('nn:'))) {
+      // The trained value network, "nn" (data/nn/value.json) or "nn:<path>".
+      agent.evaluator = valueNetEvaluator(v === 'nn' ? undefined : v.slice(3));
     } else if (k === 'eval') {
       if (!EVALUATORS[v]) throw new Error(`Unknown evaluation "${v}". Known: ${Object.keys(EVALUATORS).join(', ')}`);
       agent.evaluator = EVALUATORS[v];

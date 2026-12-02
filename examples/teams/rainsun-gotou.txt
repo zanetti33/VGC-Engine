@@ -1,0 +1,47 @@
+Charizard @ Charizardite Y
+Ability: Blaze
+Timid Nature
+- Heat Wave
+- Weather Ball
+- Ancient Power
+- Protect
+
+Metagross @ Metagrossite
+Ability: Clear Body
+Jolly Nature
+- Iron Head
+- Stomping Tantrum
+- Psychic Fangs
+- Protect
+
+Pelipper @ Bright Powder
+Ability: Drizzle
+Timid Nature
+- Weather Ball
+- Hurricane
+- Tailwind
+- Wide Guard
+
+Archaludon @ Leftovers
+Ability: Stamina
+Modest Nature
+- Dragon Pulse
+- Electro Shot
+- Flash Cannon
+- Protect
+
+Grimmsnarl @ Light Clay
+Ability: Prankster
+Careful Nature
+- Reflect
+- Light Screen
+- Spirit Break
+- Parting Shot
+
+Basculegion @ Choice Scarf
+Ability: Adaptability
+Jolly Nature
+- Wave Crash
+- Aqua Jet
+- Flip Turn
+- Last Respects
