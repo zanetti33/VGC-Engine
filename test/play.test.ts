@@ -147,6 +147,10 @@ Careful Nature
       }
       const pv = (g.view() as { pivot: { bench: number[]; log: string[]; name: string } }).pivot;
       expect(pv.name).toBe('Grimmsnarl');
+      // The engine's advice comes from a search on the board at that moment.
+      const hint = g.pivotHint();
+      expect(hint.map((o) => o.to).sort()).toEqual([...pv.bench].sort());
+      expect(hint[0].value).toBeGreaterThanOrEqual(hint[hint.length - 1].value);
       expect(pv.log.some((l) => l.startsWith('Grimmsnarl uses Parting Shot'))).toBe(true);
       const chosen = pv.bench[pv.bench.length - 1];
       g.choosePivot(chosen);
@@ -162,5 +166,47 @@ Careful Nature
       return;
     }
     throw new Error('Parting Shot never took effect');
+  }, 60_000);
+});
+
+describe('replacement hint', () => {
+  it('suggests who to send in after a knockout', () => {
+    const g = new Game(team, opp, { depth: 1, botStyle: 'best' }, seeded(11));
+    g.start([0, 1, 2, 3]);
+    expect(() => g.replaceHint()).toThrow();
+    for (let i = 0; i < 40 && g.phase !== 'replace' && g.phase !== 'over'; i++) {
+      if (g.phase === 'pivot') {
+        g.choosePivot((g.view() as { pivot: { bench: number[] } }).pivot.bench[0]);
+        continue;
+      }
+      const opts = (g.view() as { options: { id: number; kind: string }[][] }).options;
+      const pick = opts.map((o) => (o.find((x) => x.kind === 'move') ?? o[0])?.id ?? 0) as [number, number];
+      try {
+        g.playTurn(pick);
+      } catch {
+        g.playTurn([pick[0], 0]);
+      }
+    }
+    expect(g.phase).toBe('replace');
+    const r = (g.view() as { replace: { count: number; bench: number[] } }).replace;
+    const h = g.replaceHint();
+    expect(h.plays.length).toBeGreaterThan(0);
+    expect(h.plays[0].choice).toHaveLength(r.count);
+    expect(h.plays[0].choice.every((i) => r.bench.includes(i))).toBe(true);
+    expect(h.plays.reduce((a, p) => a + p.probability, 0)).toBeLessThanOrEqual(1.0001);
+    // The suggestion is a valid replacement.
+    g.replace(h.plays[0].choice);
+    expect(g.phase).not.toBe('replace');
+  }, 60_000);
+});
+
+describe('team preview hint', () => {
+  it('ignores the bot\'s hidden spreads', () => {
+    const full = readFileSync('examples/champions-team.txt', 'utf8');
+    const stripped = full.replace(/^EVs:.*\n/gm, '');
+    const a = new Game(team, full, { depth: 1 }, seeded(1)).previewAdvice();
+    const b = new Game(team, stripped, { depth: 1 }, seeded(1)).previewAdvice();
+    expect(a.bring).toEqual(b.bring);
+    expect(a.leads.map((l) => l.probability)).toEqual(b.leads.map((l) => l.probability));
   }, 60_000);
 });
