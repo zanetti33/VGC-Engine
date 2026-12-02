@@ -269,6 +269,7 @@ class TurnContext {
   wideGuard: [number, number] = [0, 0];
   quickGuard: [number, number] = [0, 0];
   redirect: [Redirect | undefined, Redirect | undefined] = [undefined, undefined];
+  choosePivot?: PivotChooser;
   constructor(
     public log?: string[],
     /** Random source: when set, every chance is rolled like in a real game instead of averaged. */
@@ -319,11 +320,20 @@ export interface ResolveOptions {
    * chains and Speed ties are all rolled, and every Pokémon either faints or does not.
    */
   rng?: () => number;
+  /**
+   * Called when a pivot move (Parting Shot, U-turn...) takes effect and its action names no (or no
+   * longer valid) replacement: returns the bench index to bring in. The board passed in is the one
+   * at that moment of the turn.
+   */
+  choosePivot?: PivotChooser;
 }
+
+export type PivotChooser = (state: BattleState, side: SideID, slot: SlotID, bench: number[]) => number | undefined;
 
 export function resolveTurn(input: BattleState, actions: [JointAction, JointAction], opts: ResolveOptions = {}): BattleState {
   const s = cloneState(input);
   const ctx = new TurnContext(opts.log, opts.rng);
+  ctx.choosePivot = opts.choosePivot;
   const startedActive = new Set<string>();
   for (const side of [0, 1] as SideID[])
     for (const slot of [0, 1] as SlotID[]) {
@@ -691,10 +701,17 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
   p.hp = Math.max(0, p.hp);
   if (p.hp <= 0) p.alive = 0;
 
-  // Pivot moves (U-turn, Volt Switch, Parting Shot, Flip Turn) bring in the chosen bench Pokémon.
-  if (data.selfSwitch && isUp(p) && anyHit >= 0.5 && m.action.switchTo !== undefined) {
-    const to = m.action.switchTo;
-    if (isUp(sd.team[to]) && !sd.active.includes(to)) switchOut(s, m.side, m.slot, to);
+  // Pivot moves (U-turn, Volt Switch, Parting Shot, Flip Turn) switch out as soon as they take
+  // effect, so later moves this turn hit the Pokémon coming in. The replacement is the one planned in
+  // the action (search) or, in a real game, chosen right now through `choosePivot`.
+  if (data.selfSwitch && isUp(p) && anyHit >= 0.5) {
+    const bench = sd.team.map((_, i) => i).filter((i) => isUp(sd.team[i]) && !sd.active.includes(i));
+    let to = m.action.switchTo;
+    if ((to === undefined || !bench.includes(to)) && ctx.choosePivot && bench.length > 0) to = ctx.choosePivot(s, m.side, m.slot, bench);
+    if (to !== undefined && bench.includes(to)) {
+      ctx.say(`  ${nameOf(p)} goes back; ${nameOf(sd.team[to])} comes in`);
+      switchOut(s, m.side, m.slot, to);
+    }
   }
 }
 

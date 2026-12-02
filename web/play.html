@@ -121,8 +121,8 @@ function workerCall(path, body) {
   });
 }
 
-async function api(path, body, busyText) {
-  const slow = setTimeout(() => { $('#busyText').textContent = busyText || 'Il bot sta pensando…'; $('#busy').classList.add('on'); }, 150);
+async function api(path, body, busyText, silent) {
+  const slow = silent ? null : setTimeout(() => { $('#busyText').textContent = busyText || 'Il bot sta pensando…'; $('#busy').classList.add('on'); }, 150);
   try {
     if (window.VGC_STATIC) return await workerCall(path, body);
     const res = await fetch(path, body === undefined ? {} : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -130,8 +130,10 @@ async function api(path, body, busyText) {
     if (!res.ok) throw new Error(data.error || res.statusText);
     return data;
   } finally {
-    clearTimeout(slow);
-    $('#busy').classList.remove('on');
+    if (!silent) {
+      clearTimeout(slow);
+      $('#busy').classList.remove('on');
+    }
   }
 }
 
@@ -141,6 +143,7 @@ async function act(path, body, busyText) {
     const before = view && view.phase;
     view = await api(path, body, busyText);
     if (view.phase !== before) previewPick = [];
+    think();
     choice = [null, null];
     toggles = [{ mega: false, tera: false }, { mega: false, tera: false }];
     hintHtml = '';
@@ -347,6 +350,15 @@ function renderBattle() {
       </div>
       ${hintHtml}
       <div class="err">${esc(errMsg)}</div></div>`;
+  } else if (view.phase === 'pivot') {
+    const pv = view.pivot;
+    const bench = pv.bench.map((i) => mine.team[i]);
+    actions = `<div class="panel"><h2>A metà turno</h2>
+      <div class="log" style="max-height:none;margin-bottom:8px">${pv.log.map((l) => `<div>${esc(l)}</div>`).join('')}</div>
+      <p>La mossa di <b>${esc(pv.name)}</b> ha avuto effetto: chi entra al suo posto? Gli attacchi che arrivano dopo colpiscono lui.</p>
+      <div class="row">${bench.map((p) => `<div class="mon pick" data-pivot="${p.index}">
+        <div class="name">${esc(p.name)} ${p.types.map(typeTag).join(' ')}</div><div class="sub">${p.hpPct}% PS${p.status ? ' · ' + STATUS[p.status] : ''}</div></div>`).join('')}</div>
+      <div class="err">${esc(errMsg)}</div></div>`;
   } else if (view.phase === 'replace') {
     const r = view.replace;
     const bench = r.bench.map((i) => mine.team[i]);
@@ -400,6 +412,7 @@ function bindBattle() {
     render();
   });
   if ($('#confirmBtn')) $('#confirmBtn').onclick = () => act('/api/turn', { choice: choice.map((c) => c ?? 0) });
+  document.querySelectorAll('[data-pivot]').forEach((el) => el.onclick = () => act('/api/pivot', { choice: Number(el.dataset.pivot) }, 'Il turno continua…'));
   if ($('#replaceBtn')) $('#replaceBtn').onclick = async () => { const c = previewPick; previewPick = []; await act('/api/replace', { choice: c }, 'Il bot sceglie il sostituto…'); };
   if ($('#againBtn')) $('#againBtn').onclick = newGame;
   if ($('#hintBtn')) $('#hintBtn').onclick = async () => {
@@ -410,6 +423,14 @@ function bindBattle() {
       render();
     } catch (e) { errMsg = e.message; render(); }
   };
+}
+
+/**
+ * The bot never needs to know what you pick, so it starts working out its own move (or its
+ * replacement) as soon as a new decision begins, while you are still choosing.
+ */
+function think() {
+  if (view && (view.phase === 'turn' || view.phase === 'replace')) api('/api/think', {}, '', true).catch(() => {});
 }
 
 function render() {
@@ -434,6 +455,7 @@ $('#undoBtn').onclick = () => { previewPick = []; act('/api/undo', {}, 'Annullo�
   teamTexts = { myTeam: d.myTeam, oppTeam: d.oppTeam };
   view = await api('/api/state');
   render();
+  think();
 })();
 </script>
 </body>

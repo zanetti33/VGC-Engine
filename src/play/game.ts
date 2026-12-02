@@ -10,7 +10,7 @@ import { describeAction, slotActions, type Action, type JointAction } from '../b
 import { applyReplacements, emptySlots, needsReplacement } from '../battle/replace.js';
 import { buildBoard, type BuiltBoard } from '../battle/setup.js';
 import { activePokemon, benchOf, cloneState, isUp, typesOf, type BattleState, type SideID, type SlotID } from '../battle/state.js';
-import { effectiveSpeed, resolveTurn } from '../battle/turn.js';
+import { effectiveSpeed, resolveTurn, type PivotChooser } from '../battle/turn.js';
 import { dex, moveInfo } from '../data.js';
 import { applyStatSystem, type StatSystem } from '../format.js';
 import { parseTeamRaw } from '../parse/index.js';
@@ -21,7 +21,7 @@ import { inferSpreads } from '../infer/spreads.js';
 import type { Spread } from '../types.js';
 import type { TeamMember } from '../types.js';
 
-export type Phase = 'preview' | 'turn' | 'replace' | 'over';
+export type Phase = 'preview' | 'turn' | 'pivot' | 'replace' | 'over';
 
 export interface GameSettings {
   /** Turns the engine looks ahead when choosing its moves (default 2). */
@@ -77,6 +77,20 @@ function sample<T extends { probability: number }>(items: T[], rng: Rng): T {
   return items[items.length - 1];
 }
 
+/** Thrown inside a turn when the player's pivot move needs a replacement chosen. */
+class PivotQuestion {
+  constructor(
+    readonly slot: SlotID,
+    readonly bench: number[],
+  ) {}
+}
+
+/** The engine's pivot replacement when its planned one is no longer available: the healthiest. */
+function greedyPick(s: BattleState, side: SideID, bench: number[]): number {
+  const t = s.sides[side].team;
+  return [...bench].sort((a, b) => t[b].hp / t[b].stats.hp - t[a].hp / t[a].stats.hp)[0];
+}
+
 /** Turn the expected-value result into a concrete board: a Pokémon either fainted or did not. */
 function settleFaints(s: BattleState) {
   for (const side of s.sides)
@@ -124,6 +138,16 @@ export class Game {
   private playerView?: Spread[][];
   private previewHint?: PreviewRecommendation;
   private undoStack: Snapshot[] = [];
+  /** A turn waiting for the player's pivot replacement. */
+  private pending?: {
+    mine: JointAction;
+    theirs: JointAction;
+    draws: number[];
+    answers: number[];
+    ask?: { slot: SlotID; bench: number[]; log: string[]; name: string };
+  };
+  /** The engine's replacement after a knockout, worked out ahead (see prepare()). */
+  private botReplace?: number[];
 
   constructor(myText: string, oppText: string, settings: Partial<GameSettings> = {}, private rng: Rng = Math.random) {
     const mine = applyStatSystem(parseTeamRaw(myText));
@@ -198,7 +222,17 @@ export class Game {
   private rawOptions(slot: SlotID): Action[] {
     const s = this.state!;
     const u = this.used(s);
-    return slotActions(s, 0, slot, { switches: true, tera: this.tera, teraUsed: u.myTeraUsed, mega: true, megaUsed: u.myMegaUsed });
+    const all = slotActions(s, 0, slot, { switches: true, tera: this.tera, teraUsed: u.myTeraUsed, mega: true, megaUsed: u.myMegaUsed });
+    // The player picks a pivot move's replacement when it takes effect (phase 'pivot'), not now.
+    const seen = new Set<string>();
+    return all
+      .map((a) => (a.kind === 'move' && a.switchTo !== undefined ? { ...a, switchTo: undefined } : a))
+      .filter((a) => {
+        const key = JSON.stringify(a);
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
   }
 
   slotOptions(slot: SlotID): SlotOption[] {
@@ -249,6 +283,26 @@ export class Game {
     return this.undoStack.length > 0;
   }
 
+  /**
+   * Work out the engine's next decision ahead of time. It never depends on what the player picks
+   * (both sides choose at the same time), so the interface calls this while the player is choosing.
+   */
+  prepare() {
+    if (this.phase === 'turn') this.recommendation();
+    if (this.phase === 'replace') this.botReplacement();
+  }
+
+  /** The engine's replacement after a knockout ([] when it has nothing to replace). */
+  private botReplacement(): number[] {
+    const s = this.state!;
+    if (!needsReplacement(s, 1)) return [];
+    if (!this.botReplace) {
+      const r = recommendReplacement(s, { ...this.options(), depth: 1 });
+      this.botReplace = (this.settings.botStyle === 'best' ? r.opponent[0] : sample(r.opponent, this.rng)).choice;
+    }
+    return this.botReplace;
+  }
+
   undo() {
     const snap = this.undoStack.pop();
     if (!snap) throw new Error('Nothing to undo');
@@ -258,10 +312,15 @@ export class Game {
     this.winner = undefined;
     this.rec = undefined;
     this.hintRec = undefined;
+    this.pending = undefined;
+    this.botReplace = undefined;
   }
 
-  /** Play a turn: one option id per active slot (use 0 for an empty slot). */
-  playTurn(choice: [number, number]): TurnRecord {
+  /**
+   * Play a turn: one option id per active slot (use 0 for an empty slot). Returns undefined when the
+   * turn stopped for the player's pivot replacement (phase 'pivot', see choosePivot).
+   */
+  playTurn(choice: [number, number]): TurnRecord | undefined {
     if (this.phase !== 'turn') throw new Error('It is not time to choose moves');
     const s = this.state!;
     const mine = ([0, 1] as SlotID[]).map((slot) => {
@@ -277,21 +336,64 @@ export class Game {
 
     const rec = this.recommendation();
     const pick = this.settings.botStyle === 'best' ? rec.opponent[0] : sample(rec.opponent, this.rng);
-    const theirs = pick.action;
-
     this.snapshot();
+    this.pending = { mine, theirs: pick.action, draws: [], answers: [] };
+    return this.resolvePending();
+  }
+
+  /** The player's replacement for their pivot move (Parting Shot, U-turn...), mid-turn. */
+  choosePivot(index: number): TurnRecord | undefined {
+    if (this.phase !== 'pivot' || !this.pending?.ask) throw new Error('No pivot replacement to choose');
+    if (!this.pending.ask.bench.includes(index)) throw new Error('Pick a Pokémon from the bench');
+    this.pending.answers.push(index);
+    return this.resolvePending();
+  }
+
+  /**
+   * Resolve the pending turn. When the player's pivot move takes effect, the turn stops (phase
+   * 'pivot') and asks who comes in; once answered, the turn is replayed from the start with the same
+   * random draws and the answers given so far, so everything before that point happens identically.
+   */
+  private resolvePending(): TurnRecord | undefined {
+    const pend = this.pending!;
+    const s = this.state!;
+    let i = 0;
+    const rng = () => {
+      if (i < pend.draws.length) return pend.draws[i++];
+      const x = this.rng();
+      pend.draws.push(x);
+      i++;
+      return x;
+    };
+    let asked = 0;
     const log: string[] = [];
+    const choosePivot: PivotChooser = (st, side, slot, bench) => {
+      if (side === 1) return greedyPick(st, 1, bench);
+      if (asked < pend.answers.length) return pend.answers[asked++];
+      throw new PivotQuestion(slot, bench);
+    };
+    let next: BattleState;
+    try {
+      next = resolveTurn(s, [pend.mine, pend.theirs], { replace: 'none', log, rng: this.settings.random ? rng : undefined, choosePivot });
+    } catch (e) {
+      if (!(e instanceof PivotQuestion)) throw e;
+      const who = activePokemon(s, 0, e.slot);
+      pend.ask = { slot: e.slot, bench: e.bench, log, name: who ? nameOf(who.set) : '' };
+      this.phase = 'pivot';
+      return undefined;
+    }
     const record: TurnRecord = {
       turn: s.turn,
-      mine: ([0, 1] as SlotID[]).filter((slot) => activePokemon(s, 0, slot)).map((slot) => describeAction(s, 0, slot, mine[slot])),
-      theirs: ([0, 1] as SlotID[]).filter((slot) => activePokemon(s, 1, slot)).map((slot) => describeAction(s, 1, slot, theirs[slot])),
+      mine: ([0, 1] as SlotID[]).filter((slot) => activePokemon(s, 0, slot)).map((slot) => describeAction(s, 0, slot, pend.mine[slot])),
+      theirs: ([0, 1] as SlotID[]).filter((slot) => activePokemon(s, 1, slot)).map((slot) => describeAction(s, 1, slot, pend.theirs[slot])),
       log,
     };
-    const next = resolveTurn(s, [mine, theirs], { replace: 'none', log, rng: this.settings.random ? this.rng : undefined });
     settleFaints(next);
     this.state = next;
+    this.pending = undefined;
     this.rec = undefined;
     this.hintRec = undefined;
+    this.botReplace = undefined;
     this.history.push(record);
     this.advance();
     return record;
@@ -308,11 +410,8 @@ export class Game {
     if (unique.length !== need || unique.some((i) => !bench.includes(i))) throw new Error(`Pick ${need} Pokémon from the bench`);
 
     this.snapshot();
-    let theirs: number[] = [];
-    if (needsReplacement(s, 1)) {
-      const r = recommendReplacement(s, { ...this.options(), depth: 1 });
-      theirs = (this.settings.botStyle === 'best' ? r.opponent[0] : sample(r.opponent, this.rng)).choice;
-    }
+    const theirs = this.botReplacement();
+    this.botReplace = undefined;
     const next = cloneState(s);
     applyReplacements(next, [unique, theirs], (side, idx) => effectiveSpeed(next, side, next.sides[side].team[idx]));
     const names = (side: SideID, c: number[]) => c.map((i) => nameOf(next.sides[side].team[i].set));
@@ -346,8 +445,8 @@ export class Game {
     }
     if (needsReplacement(s, 1)) {
       // Only the engine has to replace: it does so at once.
-      const r = recommendReplacement(s, { ...this.options(), depth: 1 });
-      const theirs = (this.settings.botStyle === 'best' ? r.opponent[0] : sample(r.opponent, this.rng)).choice;
+      const theirs = this.botReplacement();
+      this.botReplace = undefined;
       applyReplacements(s, [[], theirs], (side, idx) => effectiveSpeed(s, side, s.sides[side].team[idx]));
       const last = this.history[this.history.length - 1];
       const text = `Opponent sends in ${theirs.map((i) => nameOf(s.sides[1].team[i].set)).join(' + ')}`;
@@ -420,6 +519,10 @@ export class Game {
     };
     const extra: Record<string, unknown> = {};
     if (this.phase === 'turn') extra.options = ([0, 1] as SlotID[]).map((slot) => (activePokemon(s, 0, slot) ? this.slotOptions(slot) : []));
+    if (this.phase === 'pivot' && this.pending?.ask) {
+      const a = this.pending.ask;
+      extra.pivot = { slot: a.slot, name: a.name, bench: a.bench, log: a.log };
+    }
     if (this.phase === 'replace') {
       extra.replace = { slots: emptySlots(s, 0), count: Math.min(emptySlots(s, 0).length, benchOf(s, 0).length), bench: benchOf(s, 0) };
     }
