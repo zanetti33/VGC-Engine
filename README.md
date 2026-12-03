@@ -220,10 +220,31 @@ npm run arena -- --a "depth=2,eval=threat" --b "depth=2" --pool examples/teams -
 npm run arena -- --a "search=mcts,iter=3000,depth=3" --b "depth=2" --pool examples/teams --workers 4
 ```
 
-Agent options: `depth`, `width`, `root`, `slot`, `chance`, `eval` (`v1`, `threat`, ...), `w.<feature>`,
+Agent options: `depth`, `width`, `root`, `slot`, `chance`, `eval` (`v1`, `threat`, `nn`, `nn:<file>`, ...), `w.<feature>`,
+`prior` (`nn`, `nn:<file>`: learnt policy prior for pruning), `pkeep`,
 `search` (`matrix` | `mcts`), `iter`, `ms`, `sim` (`model` | `showdown`), `exploit`, `style` (`mix` | `best`).
 The benchmark teams and their sources are in [examples/teams](examples/teams/SOURCES.md); results so far
 are in [docs/benchmarks.md](docs/benchmarks.md).
+
+## Neural networks
+
+A value network (learnt evaluation of a board) and a policy prior (learnt ranking of the plays, for
+pruning) are written in plain TypeScript and train on a CPU in minutes. The trained weights are in
+`data/nn/value.json` and `data/nn/policy.json`; use them with `eval=nn` and `prior=nn`.
+
+```bash
+# 1. Self-play data on Showdown (training teams only; 4 teams are held out for testing)
+npx tsx scripts/gen-data.ts --games 800 --shard 0/4 --out data/nn/selfplay-0.jsonl --policy data/nn/policy-0.jsonl
+# 2. Train
+npx tsx scripts/train-value.ts --data "data/nn/selfplay-*.jsonl" --hidden 32 --l2 0.001 --out data/nn/value.json
+npx tsx scripts/train-policy.ts --data "data/nn/policy-*.jsonl" --out data/nn/policy.json
+# 3. Measure
+npm run arena -- --a "depth=2,eval=nn,prior=nn" --b "depth=2" --pool examples/teams --games 160 --workers 4
+# Or all three in a loop (self-play with the best network, retrain, gate, promote)
+npx tsx scripts/selfplay-loop.ts --iterations 3 --games 800 --workers 8
+```
+
+Results are in [docs/benchmarks.md](docs/benchmarks.md#neural-networks-value-network-and-policy-prior).
 
 ## Library use
 

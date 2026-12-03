@@ -1,5 +1,5 @@
 import { calculate, Field, Move, Pokemon, Side } from '@smogon/calc';
-import { GEN, moveOverride } from '../data.js';
+import { calcSpecies, GEN, moveOverride } from '../data.js';
 import { onRegulationChange } from '../regulation/index.js';
 import { ruinFlags } from '../battle/abilities.js';
 import type { BattlePokemon, BattleState, SideID } from '../battle/state.js';
@@ -20,8 +20,8 @@ export interface CalcContext {
   crit?: boolean;
 }
 
-export function toCalcPokemon(p: BattlePokemon): Pokemon {
-  return new Pokemon(GEN, p.set.species, {
+export function toCalcPokemon(p: BattlePokemon, role: 'attacker' | 'defender' = 'defender'): Pokemon {
+  return new Pokemon(GEN, calcSpecies(p.set.species, role), {
     level: p.set.level,
     item: p.set.item,
     ability: p.set.ability,
@@ -122,7 +122,7 @@ export function damage(
       )
     : undefined;
   const move = new Move(GEN, moveName, { isCrit: ctx.crit, ...(overrides && Object.keys(overrides).length ? { overrides: overrides as never } : {}) });
-  const result = calculate(GEN, toCalcPokemon(attacker), toCalcPokemon(defender), move, field);
+  const result = calculate(GEN, toCalcPokemon(attacker, 'attacker'), toCalcPokemon(defender), move, field);
   const raw = result.damage;
   let rolls: number[];
   if (typeof raw === 'number') rolls = Array(16).fill(raw);
@@ -155,3 +155,54 @@ export function koChance(rolls: number[], hp: number): number {
   if (hp <= 0) return 1;
   return rolls.filter((r) => r >= hp).length / rolls.length;
 }
+
+/**
+ * A short key for "how hard can `a` hit `d` right now" summaries (best hit, threat matrix):
+ * one key instead of a damage-cache key per move, which is what makes these summaries cheap
+ * enough to compute at every leaf of the search. Covers what moves the numbers: boosts, status,
+ * items, Mega/Tera, full HP (Multiscale, Sash), weather, terrain, screens and the active Pokémon
+ * (Ruin abilities, Friend Guard...).
+ */
+export function pairKey(state: BattleState, atkSide: SideID, a: BattlePokemon, d: BattlePokemon): string {
+  const s = state.sides;
+  const ds = s[1 - atkSide];
+  return [
+    a.id,
+    a.set.species,
+    a.set.item,
+    a.status,
+    Math.round((10 * a.hp) / a.stats.hp), // Eruption / Water Spout
+    boostKey(a.boosts),
+    a.terastallized,
+    a.megaEvolved,
+    d.id,
+    d.set.species,
+    d.set.item,
+    Math.round(d.hp) === d.stats.hp,
+    boostKey(d.boosts),
+    d.terastallized,
+    d.megaEvolved,
+    state.field.weather,
+    state.field.terrain,
+    ds.reflect > 0,
+    ds.lightScreen > 0,
+    ds.auroraVeil > 0,
+    s[0].active.join(),
+    s[1].active.join(),
+  ].join('|');
+}
+
+/** Memoised per-pair summary, cleared with the damage cache. */
+export function memoPair(name: string, state: BattleState, atkSide: SideID, a: BattlePokemon, d: BattlePokemon, f: () => number): number {
+  let m = pairMemo.get(name);
+  if (!m) pairMemo.set(name, (m = new Map()));
+  const k = pairKey(state, atkSide, a, d);
+  const v = m.get(k);
+  if (v !== undefined) return v;
+  if (m.size > 200_000) m.clear();
+  const r = f();
+  m.set(k, r);
+  return r;
+}
+const pairMemo = new Map<string, Map<string, number>>();
+onRegulationChange(() => pairMemo.clear());

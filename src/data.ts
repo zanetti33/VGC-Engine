@@ -127,6 +127,16 @@ export function moveInfo(name: string): MoveInfo {
   return info;
 }
 
+/**
+ * The species name @smogon/calc knows. Showdown calls the base forme "Aegislash" but the calc
+ * only has its stance formes: Blade when attacking (Stance Change switches before the hit),
+ * Shield otherwise.
+ */
+export function calcSpecies(species: string, role: 'attacker' | 'defender' = 'defender'): string {
+  if (species === 'Aegislash') return role === 'attacker' ? 'Aegislash-Blade' : 'Aegislash-Shield';
+  return species;
+}
+
 export function baseStats(species: string): StatsTable {
   const s = dex.species.get(species);
   if (!s.exists) throw new Error(`Unknown species "${species}"`);

@@ -1,5 +1,5 @@
 import { Pokemon } from '@smogon/calc';
-import { dex, GEN } from '../data.js';
+import { calcSpecies, dex, GEN } from '../data.js';
 import type { BoostID, Spread, StatsTable, TeamMember } from '../types.js';
 import { fullStats } from '../types.js';
 
@@ -69,7 +69,7 @@ export interface BattleState {
 }
 
 export function computeStats(set: TeamMember, nature: string, evs: StatsTable, ivs: StatsTable): StatsTable {
-  const p = new Pokemon(GEN, set.species, { level: set.level, nature, evs, ivs });
+  const p = new Pokemon(GEN, calcSpecies(set.species), { level: set.level, nature, evs, ivs });
   return { ...p.rawStats };
 }
 

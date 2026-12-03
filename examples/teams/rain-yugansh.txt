@@ -1,0 +1,47 @@
+Mawile @ Mawilite
+Ability: Intimidate
+Adamant Nature
+- Play Rough
+- Swords Dance
+- Sucker Punch
+- Protect
+
+Politoed @ Choice Scarf
+Ability: Drizzle
+Timid Nature
+- Muddy Water
+- Weather Ball
+- Ice Beam
+- Icy Wind
+
+Basculegion-F @ Focus Sash
+Ability: Swift Swim
+Modest Nature
+- Muddy Water
+- Shadow Ball
+- Ice Beam
+- Protect
+
+Venusaur @ Venusaurite
+Ability: Chlorophyll
+Modest Nature
+- Earth Power
+- Giga Drain
+- Sludge Bomb
+- Protect
+
+Aegislash @ White Herb
+Ability: Stance Change
+Adamant Nature
+- Poltergeist
+- Iron Head
+- Wide Guard
+- King's Shield
+
+Hydreigon @ Life Orb
+Ability: Levitate
+Modest Nature
+- Snarl
+- Draco Meteor
+- Dark Pulse
+- Tailwind

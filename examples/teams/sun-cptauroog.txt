@@ -1,0 +1,47 @@
+Delphox @ Delphoxite
+Ability: Blaze
+Timid Nature
+- Heat Wave
+- Psyshock
+- Nasty Plot
+- Protect
+
+Staraptor @ Staraptite
+Ability: Intimidate
+Jolly Nature
+- Brave Bird
+- Close Combat
+- Tailwind
+- Protect
+
+Kingambit @ Life Orb
+Ability: Defiant
+Adamant Nature
+- Kowtow Cleave
+- Sucker Punch
+- Iron Head
+- Protect
+
+Sneasler @ Focus Sash
+Ability: Poison Touch
+Jolly Nature
+- Poison Jab
+- Close Combat
+- Rock Slide
+- Fake Out
+
+Farigiraf @ Sitrus Berry
+Ability: Armor Tail
+Bold Nature
+- Psychic
+- Helping Hand
+- Trick Room
+- Protect
+
+Torkoal @ Charcoal
+Ability: Drought
+Quiet Nature
+- Eruption
+- Weather Ball
+- Earth Power
+- Protect

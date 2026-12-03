@@ -1,4 +1,4 @@
-import { damage } from '../calc/damage.js';
+import { damage, memoPair } from '../calc/damage.js';
 import { moveData, moveInfo } from '../data.js';
 import { isUp, type BattlePokemon, type BattleState, type SideID } from '../battle/state.js';
 import { evaluate } from './evaluate.js';
@@ -15,6 +15,10 @@ const MAX_HITS = 12;
 const NO_THREAT = 0.04; // below 4% per hit (after recovery) a Pokémon cannot realistically be knocked out
 
 function bestHit(s: BattleState, side: SideID, a: BattlePokemon, d: BattlePokemon): number {
+  return memoPair('race', s, side, a, d, () => bestHitRaw(s, side, a, d));
+}
+
+function bestHitRaw(s: BattleState, side: SideID, a: BattlePokemon, d: BattlePokemon): number {
   let best = 0;
   for (const name of a.set.moves) {
     const info = moveInfo(name);

@@ -44,6 +44,13 @@ export interface LookaheadOptions extends EnumerateOptions {
    * (default 0 = score every joint action; 4 is ~2x faster at 3 turns but measured no stronger).
    */
   slotWidth?: number;
+  /**
+   * Learned policy prior (see src/nn/policy.ts). Below the root it narrows each side's joint
+   * actions to the `policyKeep` most likely before the usual scoring picks `width` of them
+   * (policyKeep <= width: the prior alone decides).
+   */
+  policy?: (s: BattleState, side: SideID, actions: JointAction[]) => number[];
+  policyKeep?: number;
 }
 
 export interface SearchStats {
@@ -142,6 +149,13 @@ export function pruneJointActions(
 ): JointAction[] {
   let all = jointActions(s, side, sideOptions(opts, side));
   if (all.length <= k) return all;
+  if (opts.policy) {
+    const keep = opts.policyKeep ?? 2 * k;
+    const z = opts.policy(s, side, all);
+    const order = all.map((_, i) => i).sort((a, b) => z[b] - z[a]);
+    all = order.slice(0, Math.max(k, keep)).map((i) => all[i]);
+    if (keep <= k || all.length <= k) return all.slice(0, k);
+  }
   const foe = (1 - side) as SideID;
   const probe = opponentProbe ?? greedyJoint(s, foe, opts, stats);
   const evaluate = opts.pruneEvaluator ?? baseEvaluate;

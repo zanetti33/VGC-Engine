@@ -1,6 +1,6 @@
-import { bring, decide, sample, searchOptions, type Agent, type GameResult } from '../arena/match.js';
+import { bring, decide, sample, searchOptions, type Agent, type Decision, type GameResult } from '../arena/match.js';
 import { seededRng } from '../battle/random.js';
-import { activePokemon, isUp, type SideID, type SlotID } from '../battle/state.js';
+import { activePokemon, isUp, type BattleState, type SideID, type SlotID } from '../battle/state.js';
 import type { StatSystem } from '../format.js';
 import { recommendReplacement } from '../search/recommend.js';
 import type { TeamMember } from '../types.js';
@@ -18,7 +18,13 @@ export function playShowdownGame(
   agents: [Agent, Agent],
   system: StatSystem,
   seed: number,
-  opts: { maxTurns?: number; log?: (line: string) => void; teamKeys?: [string, string] } = {},
+  opts: {
+    maxTurns?: number;
+    log?: (line: string) => void;
+    teamKeys?: [string, string];
+    /** Called at every move decision with the board and the search values (side 0's view). */
+    onDecision?: (s: BattleState, values: (number | undefined)[], decisions: (Decision | undefined)[]) => void;
+  } = {},
 ): GameResult {
   const rng = seededRng(seed);
   const keys = opts.teamKeys ?? ['a', 'b'];
@@ -53,6 +59,7 @@ export function playShowdownGame(
         req[side] === 'move' ? decide(agents[side], side, s, tera, seed * 31 + step, rng, game, models[side]) : undefined,
       );
       const actions = decisions.map((d) => d?.action);
+      opts.onDecision?.(s, decisions.map((d) => d?.value), decisions);
       if (actions[1]) models[0].observe(actions[1], decisions[0]?.expected);
       if (actions[0]) models[1].observe(actions[0], decisions[1]?.expected);
       if (opts.log) {
