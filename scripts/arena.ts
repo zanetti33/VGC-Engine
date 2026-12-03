@@ -2,7 +2,9 @@
  * Arena: two engine configurations play each other with real luck, to measure which is stronger.
  *
  *   npm run arena -- --a "depth=2" --b "depth=2,chance=6" --games 40
- *   npm run arena -- --a "depth=1" --b "depth=2" --team1 my.txt --team2 opp.txt --workers 4
+ *   npm run arena -- --a "depth=1" --b "depth=2" --team1 my.txt --team2 opp.txt
+ *
+ * --workers defaults to auto: one process per core, as many as fit in memory (~2 GB each).
  *   npm run arena -- --a "depth=2" --b "depth=1" --pool examples/teams --games 112 --workers 4
  *
  * With --pool, games cycle through every pair of different teams in the folder (plus the two
@@ -20,6 +22,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { parseAgent } from '../src/arena/agents.js';
+import { parseWorkers } from '../src/util/parallel.js';
 import { completeTeam, playGame, type Agent, type GameResult } from '../src/arena/match.js';
 import { applyStatSystem, type StatSystem } from '../src/format.js';
 import { parseTeamRaw } from '../src/parse/index.js';
@@ -34,7 +37,7 @@ const { values } = parseArgs({
     team2: { type: 'string', default: 'examples/champions-opp-sheet.txt' },
     games: { type: 'string', default: '20' },
     seed: { type: 'string', default: '1' },
-    workers: { type: 'string', default: '1' },
+    workers: { type: 'string', default: 'auto' },
     shard: { type: 'string' },
     'max-turns': { type: 'string', default: '40' },
     verbose: { type: 'boolean', default: false },
@@ -136,7 +139,8 @@ async function main() {
     console.log(JSON.stringify(runShard(i, of)));
     return;
   }
-  const workers = Number(values.workers);
+  const workers = parseWorkers(values.workers);
+  console.error(`${workers} worker processes`);
   if (workers <= 1) return summarise(runShard(0, 1));
   const args = process.argv.slice(2).filter((x, i, all) => x !== '--workers' && all[i - 1] !== '--workers');
   const runs = Array.from({ length: workers }, (_, i) =>

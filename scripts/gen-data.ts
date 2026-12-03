@@ -4,11 +4,15 @@
  * the board is encoded from both sides' view and stored with the search's value of the position
  * and, once the game ends, its outcome.
  *
- *   npx tsx scripts/gen-data.ts --games 400 --shard 0/4 --out data/nn/selfplay-0.jsonl
+ *   npx tsx scripts/gen-data.ts --games 800 --out data/nn/selfplay.jsonl --policy data/nn/policy.jsonl
+ *
+ * Without --shard it starts one worker per core (--workers, default auto); worker i writes
+ * selfplay-<i>.jsonl (the --out name with -<i> before the extension).
  *
  * Each line: {"x": [...features], "v": search value (tanh-squashed, this view), "z": outcome
  * (+1 win, -1 loss, 0 draw, this view), "g": game id}.
  */
+import { spawn } from 'node:child_process';
 import { appendFileSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
@@ -22,13 +26,16 @@ import { encodeFor, jointFeatures } from '../src/nn/policy.js';
 import { parseTeamRaw } from '../src/parse/index.js';
 import { latestRegulation, setActiveRegulation } from '../src/regulation/index.js';
 import { playShowdownGame } from '../src/showdown/play.js';
+import { parseWorkers } from '../src/util/parallel.js';
 
 export const HOLDOUT = ['trap-nava', 'trickroom-yukihiro', 'rain-tricki', 'balance-okaime'];
 
 const { values } = parseArgs({
   options: {
     games: { type: 'string', default: '100' },
-    shard: { type: 'string', default: '0/1' },
+    shard: { type: 'string' },
+    /** Worker processes when no --shard is given: auto = all cores that fit in memory. */
+    workers: { type: 'string', default: 'auto' },
     seed: { type: 'string', default: '1000' },
     out: { type: 'string', default: 'data/nn/selfplay.jsonl' },
     agents: { type: 'string', default: 'depth=1;depth=1;depth=2' },
@@ -48,10 +55,27 @@ const files = [
     .map((f) => join(values.pool!, f)),
 ].filter((f) => HOLDOUT.some((h) => f.includes(h)) === values.holdout);
 
+if (!values.shard) {
+  const workers = parseWorkers(values.workers);
+  const suffixed = (f: string, i: number) => f.replace(/(\.jsonl)?$/, `-${i}.jsonl`);
+  const args = process.argv.slice(2).filter((x, i, all) => !['--workers', '--out', '--policy'].includes(x) && !['--workers', '--out', '--policy'].includes(all[i - 1]));
+  console.error(`${workers} worker processes`);
+  const runs = Array.from({ length: workers }, (_, i) =>
+    new Promise<void>((resolve, reject) => {
+      const extra = ['--shard', `${i}/${workers}`, '--out', suffixed(values.out!, i)];
+      if (values.policy) extra.push('--policy', suffixed(values.policy, i));
+      const child = spawn(process.execPath, [...process.execArgv, process.argv[1], ...args, ...extra], { stdio: 'inherit' });
+      child.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`worker ${i} failed`))));
+    }),
+  );
+  await Promise.all(runs);
+  process.exit(0);
+}
+
 setActiveRegulation(latestRegulation('champions'));
 const teams = files.map((f) => completeTeam(applyStatSystem(parseTeamRaw(readFileSync(f, 'utf8')), 'sp').team, 'sp'));
 const agentPool = values.agents!.split(';').map(parseAgent);
-const [shard, of] = values.shard!.split('/').map(Number);
+const [shard, of] = values.shard.split('/').map(Number);
 const n = Number(values.games);
 writeFileSync(values.out!, '');
 if (values.policy) writeFileSync(values.policy, '');
