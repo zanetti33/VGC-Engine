@@ -70,6 +70,14 @@ export function effectiveSpeed(state: BattleState, side: SideID, p: BattlePokemo
   return Math.floor(spe);
 }
 
+/** True if a Pokémon on this side has an ability that blocks opposing priority moves. */
+function guardsPriority(state: BattleState, side: SideID): boolean {
+  return ([0, 1] as SlotID[]).some((sl) => {
+    const g = activePokemon(state, side, sl);
+    return !!g && ['Armor Tail', 'Dazzling', 'Queenly Majesty'].includes(g.set.ability ?? '');
+  });
+}
+
 export function movePriority(state: BattleState, p: BattlePokemon, move: string): number {
   const info = moveInfo(move);
   const data = moveData(move);
@@ -562,6 +570,11 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
     }
     // Psychic Terrain stops priority moves into grounded foes.
     if (!ally && priority > 0 && s.field.terrain === 'Psychic' && isGrounded(t, s)) continue;
+    // Armor Tail (and Dazzling / Queenly Majesty) stop opposing priority moves aimed at its whole side.
+    if (!ally && priority > 0 && guardsPriority(s, foe)) {
+      ctx.say(`  → ${nameOf(t)} is protected by an ability`);
+      continue;
+    }
     const hit = act * w * ctx.chance(accuracy(s, p, t, data)) * (1 - blocked);
     if (ctx.rng && hit <= 0 && blocked <= 0 && act * w > 0) {
       ctx.say(`  → ${nameOf(t)} avoids the attack`);
