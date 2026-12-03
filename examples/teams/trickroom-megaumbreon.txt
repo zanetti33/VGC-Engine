@@ -1,0 +1,47 @@
+Raichu @ Raichunite Y
+Ability: Lightning Rod
+Timid Nature
+- Protect
+- Zap Cannon
+- Focus Blast
+- Fake Out
+
+Camerupt @ Cameruptite
+Ability: Solid Rock
+Quiet Nature
+- Protect
+- Earth Power
+- Heat Wave
+- Ancient Power
+
+Incineroar @ White Herb
+Ability: Intimidate
+Brave Nature
+- Flare Blitz
+- Darkest Lariat
+- Parting Shot
+- Fake Out
+
+Rillaboom @ Life Orb
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- U-turn
+- Fake Out
+
+Primarina @ Leftovers
+Ability: Liquid Voice
+Modest Nature
+- Protect
+- Hyper Voice
+- Moonblast
+- Calm Mind
+
+Farigiraf @ Sitrus Berry
+Ability: Armor Tail
+Calm Nature
+- Protect
+- Psychic
+- Helping Hand
+- Trick Room

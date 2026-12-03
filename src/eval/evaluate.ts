@@ -1,6 +1,9 @@
 import { effectiveSpeed } from '../battle/turn.js';
 import { activePokemon, isUp, type BattleState, type SideID, type SlotID } from '../battle/state.js';
 
+/** Board value from side 0's point of view. */
+export type Evaluator = (s: BattleState) => number;
+
 export interface EvalWeights {
   alive: number;
   hp: number;

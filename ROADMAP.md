@@ -46,7 +46,11 @@ It knows everything about my team and only the open team sheet (species, ability
 - [x] Multi-turn look-ahead (`--depth`) with action pruning (top-k joint actions per side).
 - [x] Search the replacement after a knockout (simultaneous choice for both players), and recommend it from the CLI.
 - [ ] Time-budgeted iterative deepening, and caching repeated positions.
-- [ ] Monte Carlo sampling over damage rolls, crits, accuracy and opponent spreads.
+- [x] Chance nodes: sample this turn's luck (`chance`), measured no stronger than expected values.
+- [x] Faster pruning (`slotWidth`) so 3 turns take ~10 s instead of 20 s.
+- [x] Damage-race / threat-matrix evaluation that recognises decided games (`threatEvaluator`).
+- [x] Monte Carlo tree search (decoupled UCT) on the engine model or on Showdown's simulator.
+- [x] Opponent habits learnt during a game (`OpponentModel`).
 - [x] Team preview: lead mix from a 15 × 15 lead game, back line from one-on-one matchups (`--preview`).
 - [ ] Team preview: search the back line together with the leads instead of the matchup heuristic.
 
@@ -56,11 +60,27 @@ It knows everything about my team and only the open team sheet (species, ability
 - [ ] Model the Champions changes that are code (Fake Out, Encore, Disable, some abilities).
 - [ ] Scheduled CI job that runs the sync and opens a PR when Showdown's data changes.
 
+### M5c: Measuring strength
+- [x] Arena: bot-vs-bot games on Showdown's simulator with real luck, teams swapped between the
+  agents, Elo estimate (`npm run arena`). Results in [docs/benchmarks.md](docs/benchmarks.md).
+- [x] Benchmark pool: tournament-winning Champions teams of different archetypes (`examples/teams`).
+
+### Next (queued, in this order of discussion)
+- [ ] **Meta gauntlet as the main benchmark**: a larger pool of top tournament teams, updated each
+  regulation; self-play only to generate training data.
+- [ ] **Opponent prediction from Showdown replays** (older regulations included): how often humans
+  pick each kind of play in each kind of position. Used only to predict the opponent; the bot's own
+  decisions stay game-theoretic and do not imitate humans.
+- [ ] **Value network, then policy network**, following the neural-network research report
+  (https://claude.ai/artifact/SuBqmR4g1nxcBqR4LvTAVY): a learnt evaluation for the leaves, then
+  learnt move priors to guide pruning / MCTS.
+- [ ] **Team-building engine** on top of the gauntlet and the engine.
+
 ### M6: Interfaces
 - [x] CLI: `vgc-engine --team my.txt --opp opp.txt --state state.json`.
 - [x] Turn walkthrough of the recommended play (order, damage ranges, KO chances, end-of-turn HP).
 - [x] Interactive mode that updates the board turn by turn (`--play`), with undo and save.
-- [ ] Optional Pokémon Showdown sim integration (`@pkmn/sim`) for exact mechanics and self-play testing.
+- [x] Pokémon Showdown's simulator as referee for bot-vs-bot games (`npm run arena`).
 - [ ] Small web UI.
 
 ## Architecture
@@ -74,6 +94,8 @@ src/
   eval/      board evaluation
   search/    payoff matrix, Nash / maximin solvers, recommendation
   regulation/ Showdown data parser, regulation files, Champions mechanics, legality
+  showdown/  Showdown's simulator as referee and as an MCTS simulator
+  arena/     bot-vs-bot games and agent definitions (scripts/arena.ts, scripts/tune-eval.ts)
   cli.ts     command-line entry point
 ```
 

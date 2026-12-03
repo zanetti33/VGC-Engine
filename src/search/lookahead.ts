@@ -2,7 +2,8 @@ import { jointActions, slotActions, type Action, type EnumerateOptions, type Joi
 import { applyReplacements, needsReplacement, replacementChoices } from '../battle/replace.js';
 import { cloneState, isUp, type BattleState, type SideID } from '../battle/state.js';
 import { effectiveSpeed, resolveTurn } from '../battle/turn.js';
-import { evaluate } from '../eval/evaluate.js';
+import { evaluate, evaluate as baseEvaluate, type Evaluator } from '../eval/evaluate.js';
+import { seededRng, settleFaints } from '../battle/random.js';
 import { solveZeroSum } from './nash.js';
 
 /**
@@ -26,6 +27,23 @@ export interface LookaheadOptions extends EnumerateOptions {
   oppTeraUsed?: boolean;
   myMegaUsed?: boolean;
   oppMegaUsed?: boolean;
+  /** Board evaluation used at the leaves (default: `evaluate`). */
+  evaluator?: Evaluator;
+  /** Evaluation used to rank candidates when pruning (default: `evaluate`, which is cheap). */
+  pruneEvaluator?: Evaluator;
+  /**
+   * Chance nodes: resolve the first turn this many times with real luck (damage rolls, crits,
+   * accuracy, secondary effects, speed ties) and average the results, instead of one turn where
+   * every Pokémon is "62% fainted". 0 or 1 = expected-value turns only.
+   */
+  chance?: number;
+  /** Seed of the chance samples (the same draws are used for every pair of plays). */
+  chanceSeed?: number;
+  /**
+   * Actions kept per slot before joint actions are scored when pruning below the root
+   * (default 0 = score every joint action; 4 is ~2x faster at 3 turns but measured no stronger).
+   */
+  slotWidth?: number;
 }
 
 export interface SearchStats {
@@ -42,6 +60,8 @@ function sideOptions(opts: LookaheadOptions, side: SideID): EnumerateOptions {
     megaUsed: side === 0 ? opts.myMegaUsed : opts.oppMegaUsed,
   };
 }
+
+const evalOf = (opts: LookaheadOptions): Evaluator => opts.evaluator ?? evaluate;
 
 function isTerminal(s: BattleState): boolean {
   return [0, 1].some((side) => !s.sides[side].team.some(isUp));
@@ -66,6 +86,7 @@ function playOpen(s: BattleState, mine: JointAction, theirs: JointAction, stats:
  * both players first pick their replacements: a small simultaneous game of its own.
  */
 export function settle(s: BattleState, remaining: number, opts: LookaheadOptions, stats: SearchStats): number {
+  const evaluate = evalOf(opts);
   if (!needsReplacement(s)) return remaining <= 0 ? evaluate(s) : nodeValue(s, remaining, opts, stats);
   const mine = replacementChoices(s, 0);
   const theirs = replacementChoices(s, 1);
@@ -86,6 +107,8 @@ export function settle(s: BattleState, remaining: number, opts: LookaheadOptions
  * against a passive opponent. Used as the "probe" opponent when pruning.
  */
 function greedyJoint(s: BattleState, side: SideID, opts: LookaheadOptions, stats: SearchStats): JointAction {
+  // Pruning only ranks candidates: the cheap standard evaluation is enough there.
+  const evaluate = opts.pruneEvaluator ?? baseEvaluate;
   const sign = side === 0 ? 1 : -1;
   const best: Action[] = [];
   for (const slot of [0, 1] as const) {
@@ -115,12 +138,36 @@ export function pruneJointActions(
   opts: LookaheadOptions,
   stats: SearchStats,
   opponentProbe?: JointAction,
+  ownGreedy?: JointAction,
 ): JointAction[] {
-  const all = jointActions(s, side, sideOptions(opts, side));
+  let all = jointActions(s, side, sideOptions(opts, side));
   if (all.length <= k) return all;
   const foe = (1 - side) as SideID;
   const probe = opponentProbe ?? greedyJoint(s, foe, opts, stats);
+  const evaluate = opts.pruneEvaluator ?? baseEvaluate;
   const sign = side === 0 ? 1 : -1;
+  // First narrow each slot on its own (with the partner on its greedy action), so the joint
+  // actions scored below are only combinations of each slot's best few: ~5x fewer turn
+  // resolutions than scoring every joint action, which is what makes 3 turns of look-ahead usable.
+  const perSlot = opts.slotWidth ?? 0;
+  if (perSlot > 0 && all.length > perSlot * perSlot) {
+    const own = ownGreedy ?? greedyJoint(s, side, opts, stats);
+    const key = (a: Action) => JSON.stringify(a);
+    const keep = ([0, 1] as const).map((slot) => {
+      const seen = new Map<string, number>();
+      for (const j of all) {
+        const a = j[slot];
+        const kk = key(a);
+        if (seen.has(kk)) continue;
+        const joint: JointAction = slot === 0 ? [a, own[1]] : [own[0], a];
+        seen.set(kk, sign * evaluate(play(s, side, joint, probe, stats)));
+      }
+      return new Set([...seen.entries()].sort((x, y) => y[1] - x[1]).slice(0, perSlot).map(([kk]) => kk));
+    });
+    const narrowed = all.filter((j) => keep[0].has(key(j[0])) && keep[1].has(key(j[1])));
+    if (narrowed.length >= k) all = narrowed;
+    if (all.length <= k) return all;
+  }
   const scored = all.map((a) => {
     const vsGreedy = sign * evaluate(play(s, side, a, probe, stats));
     const vsPassive = sign * evaluate(play(s, side, a, [PASS, PASS], stats));
@@ -137,10 +184,12 @@ export function pruneJointActions(
 /** Equilibrium value (side 0's view) of a board with `depth` turns left. */
 export function nodeValue(s: BattleState, depth: number, opts: LookaheadOptions, stats: SearchStats): number {
   stats.nodes++;
-  if (depth <= 0 || isTerminal(s)) return evaluate(s);
+  if (depth <= 0 || isTerminal(s)) return evalOf(opts)(s);
   const width = opts.width ?? 5;
-  const mine = pruneJointActions(s, 0, width, opts, stats);
-  const theirs = pruneJointActions(s, 1, width, opts, stats);
+  const g0 = greedyJoint(s, 0, opts, stats);
+  const g1 = greedyJoint(s, 1, opts, stats);
+  const mine = pruneJointActions(s, 0, width, opts, stats, g1, g0);
+  const theirs = pruneJointActions(s, 1, width, opts, stats, g0, g1);
   const M = mine.map((a) => theirs.map((b) => settle(playOpen(s, a, b, stats), depth - 1, opts, stats)));
   return solveZeroSum(M, opts.iterations ?? 250).value;
 }
@@ -156,5 +205,30 @@ export function lookaheadMatrix(
   opts: LookaheadOptions,
   stats: SearchStats,
 ): number[][] {
-  return mine.map((a) => theirs.map((b) => settle(playOpen(s, a, b, stats), opts.depth - 1, opts, stats)));
+  return mine.map((a) => theirs.map((b) => cellValue(s, a, b, opts.depth - 1, opts, stats)));
+}
+
+/**
+ * Value of one cell of the root matrix: this turn's result (sampled with real luck when
+ * `opts.chance` > 1) followed by `remaining` more turns of expected-value search.
+ */
+export function cellValue(
+  s: BattleState,
+  mine: JointAction,
+  theirs: JointAction,
+  remaining: number,
+  opts: LookaheadOptions,
+  stats: SearchStats,
+): number {
+  const k = opts.chance ?? 0;
+  if (k <= 1) return settle(playOpen(s, mine, theirs, stats), remaining, opts, stats);
+  const seed = opts.chanceSeed ?? 1;
+  let total = 0;
+  for (let i = 0; i < k; i++) {
+    stats.resolutions++;
+    const next = resolveTurn(s, [mine, theirs], { replace: 'none', rng: seededRng(seed * 7919 + i * 104729) });
+    settleFaints(next);
+    total += settle(next, remaining, opts, stats);
+  }
+  return total / k;
 }

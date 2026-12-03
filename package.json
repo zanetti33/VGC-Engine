@@ -12,12 +12,14 @@
     "selfplay": "tsx scripts/selfplay.ts",
     "play": "tsx src/play/server.ts",
     "sync:regulation": "tsx scripts/sync-regulation.ts",
-    "build:web": "tsx scripts/build-web.ts"
+    "build:web": "tsx scripts/build-web.ts",
+    "arena": "tsx scripts/arena.ts"
   },
   "license": "UNLICENSED",
   "dependencies": {
     "@pkmn/dex": "^0.11.0",
-    "@smogon/calc": "^0.12.0"
+    "@smogon/calc": "^0.12.0",
+    "pokemon-showdown": "^0.11.11"
   },
   "devDependencies": {
     "@types/node": "^26.6.11",

@@ -88,6 +88,12 @@ export function jointActions(state: BattleState, side: SideID, opts: EnumerateOp
       if (x.kind === 'move' && y.kind === 'move' && x.mega && y.mega) continue;
       out.push([x, y]);
     }
+  if (out.length === 0) {
+    // Every pair clashes (e.g. both Pokémon locked into U-turn with one Pokémon on the bench):
+    // the second one's pivot then brings nobody in.
+    const y = b[0].kind === 'move' ? { ...b[0], switchTo: undefined, mega: undefined, tera: undefined } : ({ kind: 'pass' } as Action);
+    out.push([a[0], y]);
+  }
   return out;
 }
 

@@ -1,0 +1,47 @@
+Pelipper @ Focus Sash
+Ability: Drizzle
+Modest Nature
+- Hurricane
+- Weather Ball
+- Tailwind
+- Wide Guard
+
+Swampert @ Swampertite
+Ability: Torrent
+Adamant Nature
+- Wave Crash
+- Earthquake
+- Ice Punch
+- Protect
+
+Basculegion @ Life Orb
+Ability: Adaptability
+Adamant Nature
+- Wave Crash
+- Last Respects
+- Aqua Jet
+- Protect
+
+Archaludon @ Rocky Helmet
+Ability: Sturdy
+Timid Nature
+- Electro Shot
+- Draco Meteor
+- Dragon Pulse
+- Protect
+
+Tsareena @ Choice Scarf
+Ability: Queenly Majesty
+Adamant Nature
+- Power Whip
+- Triple Axel
+- U-turn
+- High Jump Kick
+
+Dragonite @ Dragoninite
+Ability: Multiscale
+Modest Nature
+- Dragon Pulse
+- Heat Wave
+- Thunder
+- Protect
