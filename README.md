@@ -233,16 +233,26 @@ pruning) are written in plain TypeScript and train on a CPU in minutes. The trai
 `data/nn/value.json` and `data/nn/policy.json`; use them with `eval=nn` and `prior=nn`.
 
 ```bash
-# 1. Self-play data on Showdown (training teams only; 4 teams are held out for testing)
-npx tsx scripts/gen-data.ts --games 800 --shard 0/4 --out data/nn/selfplay-0.jsonl --policy data/nn/policy-0.jsonl
-# 2. Train
+# 1. Self-play data on Showdown (training teams only; 4 teams are held out for testing).
+#    One worker per core by default (--workers auto, capped at ~2 GB of memory each).
+npx tsx scripts/gen-data.ts --games 800 --out data/nn/selfplay.jsonl --policy data/nn/policy.jsonl
+# 2. Train, on the GPU with PyTorch (CUDA if available) ...
+pip install -r training/requirements.txt   # pick the CUDA build of torch on pytorch.org
+python training/train_torch.py value  --data "data/nn/selfplay-*.jsonl" --hidden 32 --out data/nn/value.json
+python training/train_torch.py policy --data "data/nn/policy-*.jsonl" --out data/nn/policy.json
+#    ... or in TypeScript on the CPU, no Python needed
 npx tsx scripts/train-value.ts --data "data/nn/selfplay-*.jsonl" --hidden 32 --l2 0.001 --out data/nn/value.json
 npx tsx scripts/train-policy.ts --data "data/nn/policy-*.jsonl" --out data/nn/policy.json
 # 3. Measure
-npm run arena -- --a "depth=2,eval=nn,prior=nn" --b "depth=2" --pool examples/teams --games 160 --workers 4
-# Or all three in a loop (self-play with the best network, retrain, gate, promote)
-npx tsx scripts/selfplay-loop.ts --iterations 3 --games 800 --workers 8
+npm run arena -- --a "depth=2,eval=nn,prior=nn" --b "depth=2" --pool examples/teams --games 160
+# Or all three in a loop: self-play with the best network, retrain (GPU if PyTorch is there), gate, promote
+npx tsx scripts/selfplay-loop.ts --iterations 5 --games 1600
 ```
+
+Where the time goes: self-play and the arena are CPU work (Showdown's simulator and the search),
+so they run one process per core. Training these networks takes seconds on a GPU and minutes on
+a CPU. A bigger network (`--hidden 128,64`) trains just as fast on a GPU but slows the search,
+because the bot evaluates it on the CPU at every leaf: measure it in the arena before keeping it.
 
 Results are in [docs/benchmarks.md](docs/benchmarks.md#neural-networks-value-network-and-policy-prior).
 
