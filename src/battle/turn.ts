@@ -139,9 +139,39 @@ function powderImmune(p: BattlePokemon): boolean {
   return typesOf(p).includes('Grass') || p.set.item === 'Safety Goggles' || p.set.ability === 'Overcoat';
 }
 
+/** The Pokémon next to `p` on its own side, if any. */
+function partnerOf(s: BattleState, p: BattlePokemon): BattlePokemon | undefined {
+  for (const side of [0, 1] as SideID[]) {
+    if (!s.sides[side].team.includes(p)) continue;
+    return ([0, 1] as SlotID[]).map((sl) => activePokemon(s, side, sl)).find((q) => q && q !== p && isUp(q));
+  }
+  return undefined;
+}
+
+/** Abilities that make a Pokémon immune to moves of a type, status moves included. */
+const TYPE_ABSORB: Record<string, string[]> = {
+  Electric: ['Volt Absorb', 'Lightning Rod', 'Motor Drive'],
+  Fire: ['Flash Fire', 'Well-Baked Body'],
+  Grass: ['Sap Sipper'],
+  Water: ['Water Absorb', 'Storm Drain', 'Dry Skin'],
+  Ground: ['Levitate', 'Earth Eater'],
+};
+
+/** A status move aimed at `t` has no effect because of its ability (Volt Absorb vs Thunder Wave...). */
+function absorbsStatusMove(t: BattlePokemon, moveType: string): boolean {
+  return (TYPE_ABSORB[moveType] ?? []).includes(t.set.ability ?? '');
+}
+
 function statusImmune(s: BattleState, p: BattlePokemon, status: Status, moveId: string): boolean {
   const types = typesOf(p);
   if (p.status) return true;
+  const partner = partnerOf(s, p);
+  const veil = (ab: string) => p.set.ability === ab || partner?.set.ability === ab;
+  // Leaf Guard in sun; Sweet Veil, Pastel Veil and Flower Veil also cover the partner.
+  if (p.set.ability === 'Leaf Guard' && (s.field.weather === 'Sun' || s.field.weather === 'Harsh Sunshine')) return true;
+  if (status === 'slp' && veil('Sweet Veil')) return true;
+  if ((status === 'psn' || status === 'tox') && veil('Pastel Veil')) return true;
+  if (types.includes('Grass') && veil('Flower Veil')) return true;
   if (p.set.ability === 'Purifying Salt' || p.set.ability === 'Comatose') return true;
   if (isGrounded(p, s) && s.field.terrain === 'Misty') return true;
   if (status === 'slp' && isGrounded(p, s) && s.field.terrain === 'Electric') return true;
@@ -152,7 +182,7 @@ function statusImmune(s: BattleState, p: BattlePokemon, status: Status, moveId: 
   if (status === 'frz' && (types.includes('Ice') || p.set.ability === 'Magma Armor')) return true;
   if (moveId === 'thunderwave' && types.includes('Ground')) return true;
   if (moveData(moveId).flags.powder && powderImmune(p)) return true;
-  if (status === 'slp' && ['Insomnia', 'Vital Spirit', 'Sweet Veil'].includes(p.set.ability ?? '')) return true;
+  if (status === 'slp' && ['Insomnia', 'Vital Spirit'].includes(p.set.ability ?? '')) return true;
   return false;
 }
 
@@ -589,6 +619,7 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
       if (!ally && pranksterBoosted && typesOf(t).includes('Dark')) continue;
       if (!ally && (t.set.ability === 'Good as Gold' || t.set.ability === 'Magic Bounce')) continue;
       if (data.flags.powder && powderImmune(t)) continue;
+      if (!ally && absorbsStatusMove(t, data.type)) continue;
       if (hit < 0.5) continue;
       if (data.status && !ally && !statusImmune(s, t, data.status as Status, data.id)) {
         inflict(t, data.status as Status);
@@ -596,7 +627,7 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
       }
       const boosts = data.boosts ?? EXTRA_TARGET_BOOSTS[data.id];
       if (boosts && data.target !== 'self') applyBoosts(t, boosts, !ally);
-      if (data.volatileStatus === 'taunt' && !['Oblivious', 'Aroma Veil'].includes(t.set.ability ?? '')) {
+      if (data.volatileStatus === 'taunt' && !['Oblivious'].includes(t.set.ability ?? '') && t.set.ability !== 'Aroma Veil' && partnerOf(s, t)?.set.ability !== 'Aroma Veil') {
         if (t.set.item === 'Mental Herb') loseItem(t);
         else t.taunt = ctx.moved.has(t.id) ? 4 : 3;
       }
