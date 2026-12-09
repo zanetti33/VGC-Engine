@@ -1,0 +1,47 @@
+Delphox @ Delphoxite
+Ability: Blaze
+Timid Nature
+- Heat Wave
+- Psychic
+- Nasty Plot
+- Protect
+
+Staraptor @ Staraptite
+Ability: Intimidate
+Jolly Nature
+- Brave Bird
+- Close Combat
+- Roost
+- Protect
+
+Regidrago @ Dragon Fang
+Ability: Dragon's Maw
+Timid Nature
+- Dragon Energy
+- Draco Meteor
+- Earth Power
+- Protect
+
+Gholdengo @ Life Orb
+Ability: Good as Gold
+Timid Nature
+- Make It Rain
+- Shadow Ball
+- Nasty Plot
+- Protect
+
+Whimsicott @ Focus Sash
+Ability: Prankster
+Timid Nature
+- Moonblast
+- Tailwind
+- Light Screen
+- Fake Tears
+
+Farigiraf @ Sitrus Berry
+Ability: Armor Tail
+Relaxed Nature
+- Expanding Force
+- Helping Hand
+- Imprison
+- Trick Room

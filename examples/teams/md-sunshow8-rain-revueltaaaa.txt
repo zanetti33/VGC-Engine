@@ -1,0 +1,47 @@
+Golisopod @ Golisopite
+Ability: Emergency Exit
+Adamant Nature
+- Iron Head
+- Leech Life
+- Sucker Punch
+- Protect
+
+Archaludon @ Assault Vest
+Ability: Stamina
+Calm Nature
+- Dragon Pulse
+- Electro Shot
+- Snarl
+- Aura Sphere
+
+Pelipper @ Damp Rock
+Ability: Drizzle
+Bold Nature
+- Weather Ball
+- Hurricane
+- Helping Hand
+- Wide Guard
+
+Raichu @ Raichunite X
+Ability: Lightning Rod
+Jolly Nature
+- Volt Tackle
+- Volt Switch
+- Fake Out
+- Feint
+
+Regieleki @ Focus Sash
+Ability: Transistor
+Modest Nature
+- Protect
+- Rising Voltage
+- Volt Switch
+- Rain Dance
+
+Sneasler @ Electric Seed
+Ability: Unburden
+Adamant Nature
+- Protect
+- Swords Dance
+- Dire Claw
+- Close Combat

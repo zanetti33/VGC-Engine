@@ -1,0 +1,47 @@
+Froslass @ Froslassite
+Ability: Snow Cloak
+Timid Nature
+- Blizzard
+- Protect
+- Aurora Veil
+- Shadow Ball
+
+Charizard @ Charizardite Y
+Ability: Blaze
+Modest Nature
+- Heat Wave
+- Protect
+- Weather Ball
+- Solar Beam
+
+Whimsicott @ Focus Sash
+Ability: Prankster
+Timid Nature
+- Tailwind
+- Moonblast
+- Encore
+- Protect
+
+Garchomp @ Life Orb
+Ability: Rough Skin
+Jolly Nature
+- Dragon Claw
+- Rock Slide
+- Protect
+- Stomping Tantrum
+
+Kingambit @ Black Glasses
+Ability: Defiant
+Adamant Nature
+- Sucker Punch
+- Kowtow Cleave
+- Iron Head
+- Protect
+
+Sneasler @ White Herb
+Ability: Unburden
+Adamant Nature
+- Close Combat
+- Protect
+- Dire Claw
+- Fake Out

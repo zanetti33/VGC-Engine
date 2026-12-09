@@ -1,0 +1,47 @@
+Heatran @ Heatranite
+Ability: Flash Fire
+Modest Nature
+- Protect
+- Heat Wave
+- Flash Cannon
+- Earth Power
+
+Ninetales-Alola @ Light Clay
+Ability: Snow Warning
+Timid Nature
+- Protect
+- Aurora Veil
+- Encore
+- Blizzard
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Fake Out
+- U-turn
+- Wood Hammer
+- Grassy Glide
+
+Basculegion @ Choice Scarf
+Ability: Adaptability
+Jolly Nature
+- Flip Turn
+- Wave Crash
+- Last Respects
+- Aqua Jet
+
+Garchomp @ Life Orb
+Ability: Rough Skin
+Jolly Nature
+- Protect
+- Dragon Claw
+- Stomping Tantrum
+- Rock Slide
+
+Sneasler @ White Herb
+Ability: Unburden
+Jolly Nature
+- Protect
+- Fake Out
+- Dire Claw
+- Close Combat

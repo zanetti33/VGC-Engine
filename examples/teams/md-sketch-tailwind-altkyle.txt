@@ -1,0 +1,47 @@
+Salamence @ Salamencite
+Ability: Intimidate
+Timid Nature
+- Hyper Voice
+- Draco Meteor
+- Tailwind
+- Protect
+
+Sneasler @ Grassy Seed
+Ability: Unburden
+Adamant Nature
+- Dire Claw
+- Close Combat
+- Acrobatics
+- Protect
+
+Raichu @ Raichunite Y
+Ability: Lightning Rod
+Timid Nature
+- Fake Out
+- Zap Cannon
+- Focus Blast
+- Protect
+
+Arcanine-Hisui @ Focus Sash
+Ability: Rock Head
+Jolly Nature
+- Flare Blitz
+- Head Smash
+- Extreme Speed
+- Protect
+
+Kingambit @ Life Orb
+Ability: Defiant
+Adamant Nature
+- Kowtow Cleave
+- Sucker Punch
+- Iron Head
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Fake Out
+- Wood Hammer
+- Grassy Glide
+- High Horsepower

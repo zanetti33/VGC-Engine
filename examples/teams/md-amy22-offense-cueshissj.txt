@@ -1,0 +1,47 @@
+Floette-Eternal @ Floettite
+Ability: Flower Veil
+Modest Nature
+- Dazzling Gleam
+- Moonblast
+- Calm Mind
+- Protect
+
+Regieleki @ Focus Sash
+Ability: Transistor
+Timid Nature
+- Volt Switch
+- Thunderbolt
+- Electroweb
+- Protect
+
+Heatran @ Shuca Berry
+Ability: Flash Fire
+Modest Nature
+- Magma Storm
+- Earth Power
+- Substitute
+- Protect
+
+Dragapult @ Choice Specs
+Ability: Clear Body
+Modest Nature
+- Shadow Ball
+- Dragon Pulse
+- Fire Blast
+- U-turn
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Grassy Glide
+- Fake Out
+- High Horsepower
+- Wood Hammer
+
+Sneasler @ Grassy Seed
+Ability: Unburden
+Adamant Nature
+- Fake Out
+- Dire Claw
+- Close Combat
+- Acrobatics

@@ -1,0 +1,47 @@
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- High Horsepower
+- Fake Out
+
+Kingambit @ Life Orb
+Ability: Defiant
+Adamant Nature
+- Sucker Punch
+- Kowtow Cleave
+- Swords Dance
+- Protect
+
+Sneasler @ Grassy Seed
+Ability: Unburden
+Adamant Nature
+- Close Combat
+- Dire Claw
+- Swords Dance
+- Protect
+
+Meganium @ Meganiumite
+Ability: Overgrow
+Timid Nature
+- Solar Beam
+- Dazzling Gleam
+- Weather Ball
+- Protect
+
+Latias @ Rocky Helmet
+Ability: Levitate
+Timid Nature
+- Draco Meteor
+- Recover
+- Mist Ball
+- Tailwind
+
+Heatran @ Shuca Berry
+Ability: Flash Fire
+Modest Nature
+- Heat Wave
+- Flash Cannon
+- Earth Power
+- Protect

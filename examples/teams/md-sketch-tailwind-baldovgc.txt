@@ -1,0 +1,47 @@
+Heatran @ Shuca Berry
+Ability: Flash Fire
+Modest Nature
+- Protect
+- Magma Storm
+- Earth Power
+- Substitute
+
+Sneasler @ White Herb
+Ability: Unburden
+Adamant Nature
+- Protect
+- Fake Out
+- Close Combat
+- Dire Claw
+
+Salamence @ Salamencite
+Ability: Intimidate
+Timid Nature
+- Protect
+- Tailwind
+- Draco Meteor
+- Hyper Voice
+
+Raichu @ Raichunite Y
+Ability: Lightning Rod
+Timid Nature
+- Protect
+- Fake Out
+- Zap Cannon
+- Focus Blast
+
+Primarina @ Leftovers
+Ability: Liquid Voice
+Modest Nature
+- Protect
+- Moonblast
+- Hyper Voice
+- Calm Mind
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Fake Out
+- Wood Hammer
+- Grassy Glide
+- High Horsepower

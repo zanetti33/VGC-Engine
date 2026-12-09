@@ -1,0 +1,47 @@
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Grassy Glide
+- Wood Hammer
+- Fake Out
+- U-turn
+
+Kingambit @ Life Orb
+Ability: Defiant
+Brave Nature
+- Kowtow Cleave
+- Sucker Punch
+- Iron Head
+- Protect
+
+Primarina @ Leftovers
+Ability: Liquid Voice
+Quiet Nature
+- Moonblast
+- Hyper Voice
+- Calm Mind
+- Protect
+
+Farigiraf @ Sitrus Berry
+Ability: Armor Tail
+Bold Nature
+- Trick Room
+- Psychic
+- Helping Hand
+- Protect
+
+Camerupt @ Cameruptite
+Ability: Solid Rock
+Quiet Nature
+- Heat Wave
+- Earth Power
+- Ancient Power
+- Protect
+
+Grapploct @ Choice Band
+Ability: Technician
+Brave Nature
+- Storm Throw
+- Ice Punch
+- Mach Punch
+- Coaching

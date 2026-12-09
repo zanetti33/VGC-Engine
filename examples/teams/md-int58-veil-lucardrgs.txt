@@ -1,0 +1,47 @@
+Staraptor @ Staraptite
+Ability: Intimidate
+Adamant Nature
+- Close Combat
+- Brave Bird
+- Roost
+- Protect
+
+Heatran @ Heatranite
+Ability: Flash Fire
+Quiet Nature
+- Heat Wave
+- Earth Power
+- Heavy Slam
+- Protect
+
+Ninetales-Alola @ Light Clay
+Ability: Snow Warning
+Timid Nature
+- Blizzard
+- Aurora Veil
+- Protect
+- Encore
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- U-turn
+- Fake Tears
+
+Farigiraf @ Sitrus Berry
+Ability: Armor Tail
+Calm Nature
+- Psychic
+- Trick Room
+- Helping Hand
+- Sunny Day
+
+Basculegion @ Choice Scarf
+Ability: Adaptability
+Jolly Nature
+- Aqua Jet
+- Wave Crash
+- Last Respects
+- Flip Turn

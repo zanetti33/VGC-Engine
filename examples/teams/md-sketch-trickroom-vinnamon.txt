@@ -1,0 +1,47 @@
+Farigiraf @ Grassy Seed
+Ability: Armor Tail
+Quiet Nature
+- Trick Room
+- Psychic
+- Protect
+- Helping Hand
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Fake Out
+- Grassy Glide
+- Wood Hammer
+- High Horsepower
+
+Chandelure @ Chandelurite
+Ability: Flash Fire
+Modest Nature
+- Heat Wave
+- Shadow Ball
+- Trick Room
+- Protect
+
+Primarina @ Leftovers
+Ability: Liquid Voice
+Modest Nature
+- Hyper Voice
+- Moonblast
+- Calm Mind
+- Protect
+
+Crabominable @ Crabominite
+Ability: Hyper Cutter
+Brave Nature
+- Drain Punch
+- Ice Hammer
+- Mach Punch
+- Protect
+
+Incineroar @ Sitrus Berry
+Ability: Intimidate
+Careful Nature
+- Fake Out
+- Parting Shot
+- Throat Chop
+- Flare Blitz

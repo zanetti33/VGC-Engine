@@ -51,8 +51,10 @@ Measured 2 December 2026, branch `bot-strength`. Reproduce with `npm run arena -
 ## Neural networks (value network and policy prior)
 
 Pure TypeScript networks (no dependencies), trained on CPU from self-play on Showdown's simulator.
-The pool now has 19 teams; 4 of them (trap-nava, trickroom-yukihiro, rain-tricki, balance-okaime)
-are never used for training and serve as a test set of unseen teams.
+The results below were measured on a pool of 18 teams, 4 of them (trap-nava, trickroom-yukihiro,
+rain-tricki, balance-okaime) never used for training. The pool now has 66 teams (48 Reg M-D top 8s
+added), 13 of them held out: see [SOURCES.md](../examples/teams/SOURCES.md#training-and-test-split).
+The networks have not been retrained on the larger pool yet.
 
 - **Value network** (`eval=nn`): 126 board features (HP, status, boosts, speed order, best hit
   each way between every pair of active Pokémon, bench threats, field, damage race) → 32 → 1.

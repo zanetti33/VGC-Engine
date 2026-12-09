@@ -1,0 +1,47 @@
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Grassy Glide
+- Fake Out
+- Wood Hammer
+- U-turn
+
+Heatran @ Heatranite
+Ability: Flash Fire
+Modest Nature
+- Earth Power
+- Heat Wave
+- Protect
+- Magma Storm
+
+Sneasler @ Grassy Seed
+Ability: Unburden
+Adamant Nature
+- Close Combat
+- Protect
+- Gunk Shot
+- Fake Out
+
+Garchomp @ Choice Scarf
+Ability: Rough Skin
+Adamant Nature
+- Dragon Claw
+- Rock Slide
+- Stomping Tantrum
+- Rock Tomb
+
+Ninetales-Alola @ Light Clay
+Ability: Snow Warning
+Timid Nature
+- Blizzard
+- Aurora Veil
+- Protect
+- Encore
+
+Milotic @ Leftovers
+Ability: Competitive
+Calm Nature
+- Protect
+- Coil
+- Muddy Water
+- Hypnosis

@@ -1,0 +1,47 @@
+Floette-Eternal @ Floettite
+Ability: Flower Veil
+Modest Nature
+- Moonblast
+- Dazzling Gleam
+- Calm Mind
+- Protect
+
+Dragonite @ Choice Band
+Ability: Inner Focus
+Adamant Nature
+- Dragon Claw
+- Extreme Speed
+- Aerial Ace
+- Stomping Tantrum
+
+Sneasler @ White Herb
+Ability: Unburden
+Adamant Nature
+- Close Combat
+- Dire Claw
+- Fake Out
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- U-turn
+- Fake Out
+
+Incineroar @ Sitrus Berry
+Ability: Intimidate
+Careful Nature
+- Flare Blitz
+- Parting Shot
+- Throat Chop
+- Fake Out
+
+Kingambit @ Life Orb
+Ability: Defiant
+Adamant Nature
+- Kowtow Cleave
+- Sucker Punch
+- Swords Dance
+- Protect

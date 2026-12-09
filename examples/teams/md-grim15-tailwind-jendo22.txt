@@ -1,0 +1,47 @@
+Latias @ Latiasite
+Ability: Levitate
+Timid Nature
+- Draco Meteor
+- Mist Ball
+- Tailwind
+- Protect
+
+Basculegion @ Choice Band
+Ability: Adaptability
+Adamant Nature
+- Wave Crash
+- Flip Turn
+- Last Respects
+- Aqua Jet
+
+Lycanroc-Dusk @ Focus Sash
+Ability: Tough Claws
+Adamant Nature
+- Rock Slide
+- Close Combat
+- Accelerock
+- Protect
+
+Kingambit @ Assault Vest
+Ability: Defiant
+Adamant Nature
+- Kowtow Cleave
+- Iron Head
+- Sucker Punch
+- Low Kick
+
+Sneasler @ White Herb
+Ability: Unburden
+Jolly Nature
+- Close Combat
+- Dire Claw
+- Rock Tomb
+- Protect
+
+Meganium @ Meganiumite
+Ability: Leaf Guard
+Modest Nature
+- Solar Beam
+- Earth Power
+- Weather Ball
+- Protect

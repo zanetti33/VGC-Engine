@@ -14,7 +14,7 @@
   "repository": "smogon/pokemon-showdown",
   "ref": "master",
   "mod": "champions",
-  "fetchedAt": "2026-12-02T12:03:07.374Z",
+  "fetchedAt": "2026-12-09T16:14:49.708Z",
   "files": [
    "config/formats.ts",
    "data/mods/champions/formats-data.ts",
@@ -18584,6 +18584,7 @@
    "firstimpression",
    "lastresort",
    "noretreat",
+   "orderup",
    "saltcure",
    "stuffcheeks",
    "toxicthread"

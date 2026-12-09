@@ -1,0 +1,47 @@
+Regieleki @ Focus Sash
+Ability: Transistor
+Timid Nature
+- Thunderbolt
+- Round
+- Electroweb
+- Protect
+
+Sylveon @ Fairy Feather
+Ability: Pixilate
+Modest Nature
+- Hyper Voice
+- Quick Attack
+- Round
+- Protect
+
+Sneasler @ White Herb
+Ability: Unburden
+Jolly Nature
+- Fake Out
+- Close Combat
+- Dire Claw
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Jolly Nature
+- Fake Out
+- Grassy Glide
+- Wood Hammer
+- U-turn
+
+Garchomp @ Garchompite Z
+Ability: Rough Skin
+Modest Nature
+- Draco Meteor
+- Flamethrower
+- Earth Power
+- Protect
+
+Kingambit @ Life Orb
+Ability: Defiant
+Adamant Nature
+- Swords Dance
+- Protect
+- Sucker Punch
+- Kowtow Cleave

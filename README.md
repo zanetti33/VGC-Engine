@@ -233,7 +233,7 @@ pruning) are written in plain TypeScript and train on a CPU in minutes. The trai
 `data/nn/value.json` and `data/nn/policy.json`; use them with `eval=nn` and `prior=nn`.
 
 ```bash
-# 1. Self-play data on Showdown (training teams only; 4 teams are held out for testing).
+# 1. Self-play data on Showdown (training teams only; 13 teams are held out for testing).
 #    One worker per core by default (--workers auto, capped at ~2 GB of memory each).
 npx tsx scripts/gen-data.ts --games 800 --out data/nn/selfplay.jsonl --policy data/nn/policy.jsonl
 # 2. Train, on the GPU with PyTorch (CUDA if available) ...

@@ -1,0 +1,47 @@
+Basculegion @ Choice Scarf
+Ability: Adaptability
+Jolly Nature
+- Last Respects
+- Wave Crash
+- Aqua Jet
+- Flip Turn
+
+Salamence @ Salamencite
+Ability: Intimidate
+Timid Nature
+- Hyper Voice
+- Draco Meteor
+- Tailwind
+- Protect
+
+Regieleki @ Focus Sash
+Ability: Transistor
+Timid Nature
+- Electroweb
+- Protect
+- Volt Switch
+- Thunderbolt
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- Fake Out
+- High Horsepower
+
+Zangoose @ Toxic Orb
+Ability: Toxic Boost
+Jolly Nature
+- Fake Out
+- Close Combat
+- Facade
+- Protect
+
+Heatran @ Heatranite
+Ability: Flash Fire
+Timid Nature
+- Flash Cannon
+- Heat Wave
+- Protect
+- Earth Power

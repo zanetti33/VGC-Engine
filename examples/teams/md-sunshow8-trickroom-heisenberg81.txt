@@ -1,0 +1,47 @@
+Staraptor @ Staraptite
+Ability: Intimidate
+Careful Nature
+- Brave Bird
+- Close Combat
+- Protect
+- Roost
+
+Metagross @ Metagrossite
+Ability: Clear Body
+Impish Nature
+- Cosmic Power
+- Rest
+- Earthquake
+- Body Press
+
+Grimmsnarl @ Light Clay
+Ability: Prankster
+Impish Nature
+- Light Screen
+- Reflect
+- Spirit Break
+- Parting Shot
+
+Sinistcha @ Sitrus Berry
+Ability: Hospitality
+Calm Nature
+- Trick Room
+- Matcha Gotcha
+- Life Dew
+- Rage Powder
+
+Basculegion @ Focus Sash
+Ability: Adaptability
+Adamant Nature
+- Wave Crash
+- Last Respects
+- Aqua Jet
+- Protect
+
+Flamigo @ Leftovers
+Ability: Costar
+Careful Nature
+- Brave Bird
+- Close Combat
+- Roost
+- Detect

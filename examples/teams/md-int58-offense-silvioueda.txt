@@ -1,0 +1,47 @@
+Gengar @ Gengarite
+Ability: Cursed Body
+Modest Nature
+- Shadow Ball
+- Perish Song
+- Substitute
+- Protect
+
+Incineroar @ Chople Berry
+Ability: Intimidate
+Sassy Nature
+- Flare Blitz
+- Fake Out
+- Parting Shot
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- U-turn
+- Fake Out
+
+Sneasler @ Grassy Seed
+Ability: Unburden
+Adamant Nature
+- Close Combat
+- Dire Claw
+- Acrobatics
+- Protect
+
+Primarina @ Leftovers
+Ability: Liquid Voice
+Modest Nature
+- Moonblast
+- Hyper Voice
+- Calm Mind
+- Protect
+
+Hydreigon @ Choice Scarf
+Ability: Levitate
+Modest Nature
+- Draco Meteor
+- Earth Power
+- Dark Pulse
+- Snarl
