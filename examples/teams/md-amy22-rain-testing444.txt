@@ -1,0 +1,47 @@
+Pelipper @ Sitrus Berry
+Ability: Drizzle
+Modest Nature
+- Weather Ball
+- Hurricane
+- Tailwind
+- Wide Guard
+
+Venusaur @ Focus Sash
+Ability: Chlorophyll
+Modest Nature
+- Sludge Bomb
+- Earth Power
+- Sleep Powder
+- Protect
+
+Archaludon @ Assault Vest
+Ability: Stamina
+Bold Nature
+- Dragon Pulse
+- Electro Shot
+- Aura Sphere
+- Snarl
+
+Charizard @ Charizardite Y
+Ability: Blaze
+Modest Nature
+- Heat Wave
+- Weather Ball
+- Solar Beam
+- Protect
+
+Swampert @ Swampertite
+Ability: Torrent
+Adamant Nature
+- Wave Crash
+- High Horsepower
+- Ice Punch
+- Protect
+
+Grimmsnarl @ Light Clay
+Ability: Prankster
+Sassy Nature
+- Spirit Break
+- Parting Shot
+- Reflect
+- Light Screen

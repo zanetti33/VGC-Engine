@@ -1,0 +1,47 @@
+Basculegion @ Choice Scarf
+Ability: Adaptability
+Adamant Nature
+- Wave Crash
+- Last Respects
+- Aqua Jet
+- Flip Turn
+
+Raichu @ Raichunite Y
+Ability: Lightning Rod
+Timid Nature
+- Zap Cannon
+- Focus Blast
+- Fake Out
+- Protect
+
+Gholdengo @ Metal Coat
+Ability: Good as Gold
+Modest Nature
+- Make It Rain
+- Shadow Ball
+- Nasty Plot
+- Protect
+
+Incineroar @ Sitrus Berry
+Ability: Intimidate
+Careful Nature
+- Flare Blitz
+- Helping Hand
+- Parting Shot
+- Fake Out
+
+Regidrago @ Life Orb
+Ability: Dragon's Maw
+Modest Nature
+- Dragon Energy
+- Draco Meteor
+- Earth Power
+- Protect
+
+Whimsicott @ Focus Sash
+Ability: Prankster
+Timid Nature
+- Moonblast
+- Tailwind
+- Encore
+- Protect

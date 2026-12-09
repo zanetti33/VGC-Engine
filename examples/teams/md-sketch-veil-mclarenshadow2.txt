@@ -1,0 +1,47 @@
+Froslass @ Froslassite
+Ability: Snow Cloak
+Timid Nature
+- Blizzard
+- Aurora Veil
+- Shadow Ball
+- Protect
+
+Regieleki @ Choice Scarf
+Ability: Transistor
+Timid Nature
+- Volt Switch
+- Electroweb
+- Electro Ball
+- Thunderbolt
+
+Arcanine-Hisui @ Life Orb
+Ability: Rock Head
+Adamant Nature
+- Flare Blitz
+- Rock Slide
+- Wild Charge
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- High Horsepower
+- Fake Out
+
+Kingambit @ Black Glasses
+Ability: Defiant
+Adamant Nature
+- Kowtow Cleave
+- Iron Head
+- Sucker Punch
+- Protect
+
+Sneasler @ White Herb
+Ability: Unburden
+Jolly Nature
+- Dire Claw
+- Acrobatics
+- Close Combat
+- Fake Out

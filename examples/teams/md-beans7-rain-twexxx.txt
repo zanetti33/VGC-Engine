@@ -1,0 +1,47 @@
+Basculegion @ Choice Band
+Ability: Swift Swim
+Jolly Nature
+- Aqua Jet
+- Flip Turn
+- Wave Crash
+- Last Respects
+
+Pelipper @ Damp Rock
+Ability: Drizzle
+Bold Nature
+- Weather Ball
+- Hurricane
+- Wide Guard
+- Tailwind
+
+Archaludon @ Assault Vest
+Ability: Stamina
+Calm Nature
+- Electro Shot
+- Dragon Pulse
+- Snarl
+- Flash Cannon
+
+Golisopod @ Golisopite
+Ability: Emergency Exit
+Adamant Nature
+- Protect
+- Iron Head
+- Leech Life
+- Sucker Punch
+
+Raichu @ Raichunite X
+Ability: Lightning Rod
+Jolly Nature
+- Fake Out
+- Volt Switch
+- Volt Tackle
+- Rain Dance
+
+Sneasler @ Electric Seed
+Ability: Unburden
+Adamant Nature
+- Protect
+- Swords Dance
+- Close Combat
+- Dire Claw

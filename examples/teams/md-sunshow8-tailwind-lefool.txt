@@ -1,0 +1,47 @@
+Regidrago @ Life Orb
+Ability: Dragon's Maw
+Timid Nature
+- Dragon Energy
+- Draco Meteor
+- Earth Power
+- Protect
+
+Whimsicott @ Babiri Berry
+Ability: Prankster
+Timid Nature
+- Moonblast
+- Tailwind
+- Light Screen
+- Charm
+
+Staraptor @ Staraptite
+Ability: Intimidate
+Adamant Nature
+- Brave Bird
+- Close Combat
+- Roost
+- Protect
+
+Incineroar @ Sitrus Berry
+Ability: Intimidate
+Adamant Nature
+- Flare Blitz
+- Darkest Lariat
+- Parting Shot
+- Fake Out
+
+Gholdengo @ Metal Coat
+Ability: Good as Gold
+Modest Nature
+- Make It Rain
+- Shadow Ball
+- Nasty Plot
+- Protect
+
+Raichu @ Raichunite Y
+Ability: Lightning Rod
+Timid Nature
+- Zap Cannon
+- Focus Blast
+- Fake Out
+- Protect

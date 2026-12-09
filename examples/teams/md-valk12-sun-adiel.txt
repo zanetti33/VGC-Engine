@@ -1,0 +1,47 @@
+Regidrago @ Life Orb
+Ability: Dragon's Maw
+Timid Nature
+- Dragon Energy
+- Draco Meteor
+- Earth Power
+- Protect
+
+Farigiraf @ Sitrus Berry
+Ability: Armor Tail
+Relaxed Nature
+- Protect
+- Twin Beam
+- Helping Hand
+- Trick Room
+
+Whimsicott @ Focus Sash
+Ability: Prankster
+Timid Nature
+- Moonblast
+- Encore
+- Tailwind
+- Protect
+
+Gholdengo @ Choice Specs
+Ability: Good as Gold
+Modest Nature
+- Make It Rain
+- Shadow Ball
+- Power Gem
+- Trick
+
+Sneasler @ White Herb
+Ability: Unburden
+Jolly Nature
+- Rock Tomb
+- Gunk Shot
+- Close Combat
+- Protect
+
+Charizard @ Charizardite Y
+Ability: Blaze
+Modest Nature
+- Weather Ball
+- Heat Wave
+- Scorching Sands
+- Protect

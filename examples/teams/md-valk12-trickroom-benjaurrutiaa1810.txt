@@ -1,0 +1,47 @@
+Primarina @ Choice Specs
+Ability: Liquid Voice
+Modest Nature
+- Hyper Voice
+- Energy Ball
+- Dazzling Gleam
+- Moonblast
+
+Raichu @ Raichunite Y
+Ability: Lightning Rod
+Timid Nature
+- Protect
+- Fake Out
+- Focus Blast
+- Zap Cannon
+
+Regidrago @ Dragon Fang
+Ability: Dragon's Maw
+Modest Nature
+- Dragon Energy
+- Draco Meteor
+- Earth Power
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- High Horsepower
+- Fake Out
+
+Arcanine-Hisui @ Focus Sash
+Ability: Rock Head
+Adamant Nature
+- Flare Blitz
+- Extreme Speed
+- Protect
+- Head Smash
+
+Farigiraf @ Sitrus Berry
+Ability: Armor Tail
+Bold Nature
+- Trick Room
+- Helping Hand
+- Protect
+- Psychic

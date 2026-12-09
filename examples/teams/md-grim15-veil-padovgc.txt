@@ -1,0 +1,47 @@
+Froslass @ Froslassite
+Ability: Cursed Body
+Modest Nature
+- Blizzard
+- Shadow Ball
+- Aurora Veil
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- U-turn
+- Fake Out
+
+Heatran @ Shuca Berry
+Ability: Flash Fire
+Modest Nature
+- Magma Storm
+- Power Gem
+- Earth Power
+- Protect
+
+Primarina @ Leftovers
+Ability: Liquid Voice
+Modest Nature
+- Hyper Voice
+- Moonblast
+- Calm Mind
+- Protect
+
+Sneasler @ Grassy Seed
+Ability: Unburden
+Adamant Nature
+- Close Combat
+- Dire Claw
+- Acrobatics
+- Protect
+
+Regieleki @ Focus Sash
+Ability: Transistor
+Timid Nature
+- Thunderbolt
+- Electroweb
+- Volt Switch
+- Protect

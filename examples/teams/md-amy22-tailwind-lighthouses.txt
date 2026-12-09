@@ -1,0 +1,47 @@
+Heatran @ Leftovers
+Ability: Flash Fire
+Modest Nature
+- Magma Storm
+- Earth Power
+- Substitute
+- Protect
+
+Primarina @ Sitrus Berry
+Ability: Liquid Voice
+Modest Nature
+- Hyper Voice
+- Moonblast
+- Haze
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- High Horsepower
+- Fake Out
+
+Dragapult @ Life Orb
+Ability: Clear Body
+Modest Nature
+- Draco Meteor
+- Shadow Ball
+- Will-O-Wisp
+- Light Screen
+
+Glimmora @ Glimmoranite
+Ability: Toxic Debris
+Modest Nature
+- Sludge Bomb
+- Power Gem
+- Earth Power
+- Spiky Shield
+
+Staraptor @ Staraptite
+Ability: Intimidate
+Jolly Nature
+- Brave Bird
+- Close Combat
+- Tailwind
+- Protect

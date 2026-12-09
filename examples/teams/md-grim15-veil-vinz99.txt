@@ -1,0 +1,47 @@
+Dragonite @ Choice Band
+Ability: Inner Focus
+Adamant Nature
+- Extreme Speed
+- Aerial Ace
+- Dragon Claw
+- Stomping Tantrum
+
+Sneasler @ White Herb
+Ability: Unburden
+Adamant Nature
+- Gunk Shot
+- Close Combat
+- Coaching
+- Fake Out
+
+Regieleki @ Focus Sash
+Ability: Transistor
+Timid Nature
+- Thunderbolt
+- Electroweb
+- Screech
+- Protect
+
+Froslass @ Froslassite
+Ability: Cursed Body
+Timid Nature
+- Blizzard
+- Shadow Ball
+- Aurora Veil
+- Protect
+
+Kingambit @ Life Orb
+Ability: Defiant
+Adamant Nature
+- Kowtow Cleave
+- Sucker Punch
+- Swords Dance
+- Protect
+
+Delphox @ Delphoxite
+Ability: Blaze
+Timid Nature
+- Heat Wave
+- Psychic
+- Nasty Plot
+- Protect

@@ -1,0 +1,47 @@
+Latios @ Life Orb
+Ability: Levitate
+Timid Nature
+- Draco Meteor
+- Luster Purge
+- Tailwind
+- Protect
+
+Annihilape @ Sitrus Berry
+Ability: Defiant
+Careful Nature
+- Drain Punch
+- Rage Fist
+- Bulk Up
+- Protect
+
+Raichu @ Raichunite Y
+Ability: Lightning Rod
+Timid Nature
+- Zap Cannon
+- Focus Blast
+- Fake Out
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- High Horsepower
+- Fake Out
+
+Ninetales-Alola @ Light Clay
+Ability: Snow Warning
+Timid Nature
+- Blizzard
+- Aurora Veil
+- Encore
+- Disable
+
+Heatran @ Heatranite
+Ability: Flash Fire
+Modest Nature
+- Heat Wave
+- Earth Power
+- Heavy Slam
+- Protect

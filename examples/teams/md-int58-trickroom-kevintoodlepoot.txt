@@ -1,0 +1,47 @@
+Basculegion @ Focus Sash
+Ability: Adaptability
+Adamant Nature
+- Last Respects
+- Liquidation
+- Aqua Jet
+- Protect
+
+Heatran @ Assault Vest
+Ability: Flash Fire
+Modest Nature
+- Heat Wave
+- Flash Cannon
+- Earth Power
+- Power Gem
+
+Indeedee-F @ Psychic Seed
+Ability: Psychic Surge
+Relaxed Nature
+- Psychic
+- Helping Hand
+- Trick Room
+- Follow Me
+
+Metagross @ Metagrossite
+Ability: Clear Body
+Adamant Nature
+- Steel Roller
+- Stomping Tantrum
+- Psychic Fangs
+- Protect
+
+Regidrago @ Life Orb
+Ability: Dragon's Maw
+Modest Nature
+- Dragon Energy
+- Draco Meteor
+- Earth Power
+- Protect
+
+Whimsicott @ Fairy Feather
+Ability: Prankster
+Timid Nature
+- Moonblast
+- Tailwind
+- Encore
+- Protect

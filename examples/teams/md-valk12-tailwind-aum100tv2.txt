@@ -1,0 +1,47 @@
+Heatran @ Shuca Berry
+Ability: Flash Fire
+Modest Nature
+- Heat Wave
+- Flash Cannon
+- Earth Power
+- Protect
+
+Floette-Eternal @ Floettite
+Ability: Flower Veil
+Modest Nature
+- Dazzling Gleam
+- Draining Kiss
+- Calm Mind
+- Protect
+
+Rillaboom @ Miracle Seed
+Ability: Grassy Surge
+Adamant Nature
+- Fake Out
+- Grassy Glide
+- Wood Hammer
+- High Horsepower
+
+Whimsicott @ Focus Sash
+Ability: Prankster
+Timid Nature
+- Moonblast
+- Tailwind
+- Encore
+- Protect
+
+Primarina @ Mystic Water
+Ability: Liquid Voice
+Modest Nature
+- Hyper Voice
+- Moonblast
+- Calm Mind
+- Protect
+
+Garchomp @ Life Orb
+Ability: Rough Skin
+Adamant Nature
+- Rock Slide
+- Stomping Tantrum
+- Dragon Claw
+- Protect

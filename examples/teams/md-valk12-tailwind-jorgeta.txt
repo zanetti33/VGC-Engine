@@ -1,0 +1,47 @@
+Salamence @ Salamencite
+Ability: Intimidate
+Timid Nature
+- Hyper Voice
+- Draco Meteor
+- Tailwind
+- Protect
+
+Heatran @ Shuca Berry
+Ability: Flash Fire
+Modest Nature
+- Magma Storm
+- Substitute
+- Earth Power
+- Protect
+
+Sneasler @ White Herb
+Ability: Unburden
+Adamant Nature
+- Dire Claw
+- Protect
+- Fake Out
+- Close Combat
+
+Raichu @ Raichunite Y
+Ability: Lightning Rod
+Timid Nature
+- Zap Cannon
+- Focus Blast
+- Fake Out
+- Protect
+
+Primarina @ Leftovers
+Ability: Liquid Voice
+Modest Nature
+- Hyper Voice
+- Moonblast
+- Calm Mind
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Grassy Glide
+- Wood Hammer
+- Fake Out
+- High Horsepower

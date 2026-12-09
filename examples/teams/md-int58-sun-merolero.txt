@@ -1,0 +1,47 @@
+Regidrago @ Dragon Fang
+Ability: Dragon's Maw
+Modest Nature
+- Dragon Energy
+- Draco Meteor
+- Earth Power
+- Protect
+
+Whimsicott @ Focus Sash
+Ability: Prankster
+Timid Nature
+- Tailwind
+- Encore
+- Moonblast
+- Protect
+
+Charizard @ Charizardite Y
+Ability: Blaze
+Modest Nature
+- Weather Ball
+- Heat Wave
+- Solar Beam
+- Protect
+
+Metagross @ Metagrossite
+Ability: Clear Body
+Jolly Nature
+- Psychic Fangs
+- Iron Head
+- Stomping Tantrum
+- Protect
+
+Sneasler @ White Herb
+Ability: Unburden
+Adamant Nature
+- Close Combat
+- Dire Claw
+- Rock Tomb
+- Protect
+
+Farigiraf @ Sitrus Berry
+Ability: Armor Tail
+Calm Nature
+- Expanding Force
+- Imprison
+- Helping Hand
+- Trick Room

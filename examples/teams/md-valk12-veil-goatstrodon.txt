@@ -1,0 +1,47 @@
+Regieleki @ Focus Sash
+Ability: Transistor
+Modest Nature
+- Volt Switch
+- Electroweb
+- Thunderbolt
+- Protect
+
+Heatran @ Shuca Berry
+Ability: Flash Fire
+Modest Nature
+- Heat Wave
+- Protect
+- Flash Cannon
+- Earth Power
+
+Staraptor @ Staraptite
+Ability: Intimidate
+Jolly Nature
+- Tailwind
+- Protect
+- Close Combat
+- Brave Bird
+
+Ninetales-Alola @ Light Clay
+Ability: Snow Warning
+Timid Nature
+- Aurora Veil
+- Moonblast
+- Blizzard
+- Encore
+
+Basculegion @ Choice Scarf
+Ability: Adaptability
+Jolly Nature
+- Aqua Jet
+- Wave Crash
+- Last Respects
+- Flip Turn
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Fake Out
+- Grassy Glide
+- Wood Hammer
+- High Horsepower

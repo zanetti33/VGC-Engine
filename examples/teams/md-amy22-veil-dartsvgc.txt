@@ -1,0 +1,47 @@
+Froslass @ Froslassite
+Ability: Cursed Body
+Timid Nature
+- Blizzard
+- Shadow Ball
+- Aurora Veil
+- Protect
+
+Regieleki @ Focus Sash
+Ability: Transistor
+Timid Nature
+- Thunderbolt
+- Volt Switch
+- Electroweb
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- High Horsepower
+- Fake Out
+
+Heatran @ Life Orb
+Ability: Flash Fire
+Modest Nature
+- Heat Wave
+- Flash Cannon
+- Earth Power
+- Protect
+
+Garchomp @ Choice Scarf
+Ability: Rough Skin
+Adamant Nature
+- Dragon Claw
+- Rock Slide
+- Stomping Tantrum
+- Poison Jab
+
+Primarina @ Leftovers
+Ability: Liquid Voice
+Modest Nature
+- Moonblast
+- Hyper Voice
+- Calm Mind
+- Protect

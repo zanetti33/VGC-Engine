@@ -1,0 +1,47 @@
+Farigiraf @ Sitrus Berry
+Ability: Armor Tail
+Calm Nature
+- Psychic
+- Helping Hand
+- Trick Room
+- Protect
+
+Primarina @ Leftovers
+Ability: Liquid Voice
+Quiet Nature
+- Hyper Voice
+- Moonblast
+- Calm Mind
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Wood Hammer
+- Grassy Glide
+- U-turn
+- Fake Out
+
+Incineroar @ Shuca Berry
+Ability: Intimidate
+Relaxed Nature
+- Flare Blitz
+- Throat Chop
+- Parting Shot
+- Fake Out
+
+Camerupt @ Cameruptite
+Ability: Solid Rock
+Quiet Nature
+- Heat Wave
+- Earth Power
+- Ancient Power
+- Protect
+
+Raichu @ Raichunite Y
+Ability: Lightning Rod
+Timid Nature
+- Zap Cannon
+- Focus Blast
+- Fake Out
+- Protect

@@ -1,0 +1,47 @@
+Latios @ Latiosite
+Ability: Levitate
+Timid Nature
+- Draco Meteor
+- Luster Purge
+- Aura Sphere
+- Protect
+
+Tyranitar @ Tyranitarite
+Ability: Sand Stream
+Adamant Nature
+- Knock Off
+- Rock Slide
+- Dragon Dance
+- Protect
+
+Excadrill @ Focus Sash
+Ability: Sand Rush
+Adamant Nature
+- Iron Head
+- High Horsepower
+- Rock Slide
+- Protect
+
+Rillaboom @ Assault Vest
+Ability: Grassy Surge
+Adamant Nature
+- Grassy Glide
+- Fake Out
+- High Horsepower
+- Wood Hammer
+
+Kingambit @ Black Glasses
+Ability: Defiant
+Adamant Nature
+- Kowtow Cleave
+- Sucker Punch
+- Iron Head
+- Protect
+
+Annihilape @ Choice Band
+Ability: Defiant
+Jolly Nature
+- Phantom Force
+- Close Combat
+- Ice Punch
+- U-turn
