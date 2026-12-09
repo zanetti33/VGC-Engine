@@ -7,3 +7,4 @@ data/nn/*.jsonl
 scratch/
 data/nn/value-*.json
 data/nn/loop/
+data/nn/md/
