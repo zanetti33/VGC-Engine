@@ -424,7 +424,7 @@ export function resolveTurn(input: BattleState, actions: [JointAction, JointActi
     runMove(s, ctx, m);
   }
 
-  endOfTurn(s, startedActive, ctx.protectedNow);
+  endOfTurn(s, startedActive, ctx);
   if (opts.replace !== 'none' && needsReplacement(s)) {
     applyReplacements(s, [greedyReplacement(s, 0), greedyReplacement(s, 1)], (side, idx) =>
       effectiveSpeed(s, side, s.sides[side].team[idx]),
@@ -797,7 +797,28 @@ function pickTargets(
   ].filter((x) => x.w > 0);
 }
 
-function endOfTurn(s: BattleState, startedActive: Set<string>, protectedNow: Set<string>) {
+const MOODY_STATS: BoostID[] = ['atk', 'def', 'spa', 'spd', 'spe'];
+
+/** Moody: +2 to a random stat that is not maxed, then -1 to a different one. Random mode only (stages are integers). */
+function moody(p: BattlePokemon, ctx: TurnContext) {
+  const pick = (list: BoostID[]) => list[Math.min(list.length - 1, Math.floor(ctx.rng!() * list.length))];
+  const up = MOODY_STATS.filter((k) => (p.boosts[k] ?? 0) < 6);
+  let raised: BoostID | undefined;
+  if (up.length > 0) {
+    raised = pick(up);
+    p.boosts[raised] = clampBoost((p.boosts[raised] ?? 0) + 2);
+    ctx.say(`  ${nameOf(p)}'s Moody raises its ${raised}`);
+  }
+  const down = MOODY_STATS.filter((k) => k !== raised && (p.boosts[k] ?? 0) > -6);
+  if (down.length > 0) {
+    const k = pick(down);
+    p.boosts[k] = clampBoost((p.boosts[k] ?? 0) - 1);
+    ctx.say(`  ${nameOf(p)}'s Moody lowers its ${k}`);
+  }
+}
+
+function endOfTurn(s: BattleState, startedActive: Set<string>, ctx: TurnContext) {
+  const protectedNow = ctx.protectedNow;
   const w = s.field.weather;
   for (const side of [0, 1] as SideID[]) {
     const sd = s.sides[side];
@@ -831,6 +852,7 @@ function endOfTurn(s: BattleState, startedActive: Set<string>, protectedNow: Set
       if (p.hp <= 0) p.alive = 0;
       p.protectedLastTurn = protectedNow.has(p.id);
       if (p.taunt > 0) p.taunt -= 1;
+      if (ctx.rng && p.alive > 0 && p.set.ability === 'Moody') moody(p, ctx);
       if (startedActive.has(p.id)) p.freshlyIn = false;
     }
     sd.tailwind = Math.max(0, sd.tailwind - 1);

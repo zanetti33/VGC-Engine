@@ -111,3 +111,15 @@ describe('random mode (a real game)', () => {
     setActiveRegulation(undefined);
   });
 });
+
+describe('Moody', () => {
+  it('raises one stat by 2 and lowers a different one by 1 at the end of the turn (random mode)', () => {
+    const s = board();
+    const idx = s.sides[0].active[0]!;
+    s.sides[0].team[idx].set = { ...s.sides[0].team[idx].set, ability: 'Moody' };
+    const next = resolveTurn(s, [pass, pass], { replace: 'none', rng: seeded(7) });
+    const b = Object.values(next.sides[0].team[idx].boosts);
+    expect(b.filter((v) => v === 2)).toHaveLength(1);
+    expect(b.filter((v) => v === -1)).toHaveLength(1);
+  });
+});
