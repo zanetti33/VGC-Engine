@@ -76,7 +76,9 @@ It knows everything about my team and only the open team sheet (species, ability
   (`eval=nn`), learnt move priors for pruning (`prior=nn`), and a self-play loop that retrains and
   gates new networks (`scripts/selfplay-loop.ts`). Small gain on the training teams, even on unseen
   teams so far: see docs/benchmarks.md.
-- [ ] More self-play generations and more teams, so the networks generalise to unseen teams.
+- [ ] More self-play generations on the 66-team pool. The shipped network already scores 54.8%
+  against v1 on the 13 held-out teams; a reduced retraining (2.2k games) was weaker, so the next
+  step is a full run with ~3k games per iteration (README, "Neural networks").
 - [ ] **Team-building engine** on top of the gauntlet and the engine.
 
 ### M6: Interfaces

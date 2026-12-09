@@ -57,7 +57,7 @@ Notes:
 
 ## Training and test split
 
-Teams listed in `HOLDOUT` in [scripts/gen-data.ts](../../scripts/gen-data.ts) are never used for
+Teams listed in `HOLDOUT` in [src/nn/holdout.ts](../../src/nn/holdout.ts) are never used for
 training (marked **(test)** above, plus the four M-C ones: trap-nava, trickroom-yukihiro, rain-tricki,
 balance-okaime): 13 of the 66 teams in the pool, about a fifth. The M-D test teams were picked
 across events and archetypes among those that share at most 4 of their 6 Pokémon with any other
