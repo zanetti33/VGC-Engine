@@ -2,7 +2,7 @@ import { calculate, Field, Move, Pokemon, Side } from '@smogon/calc';
 import { calcSpecies, GEN, moveOverride } from '../data.js';
 import { onRegulationChange } from '../regulation/index.js';
 import { ruinFlags } from '../battle/abilities.js';
-import type { BattlePokemon, BattleState, SideID } from '../battle/state.js';
+import { isUp, type BattlePokemon, type BattleState, type SideID } from '../battle/state.js';
 
 export interface DamageResult {
   /** All 16 damage rolls (sum of hits for multi-hit moves). */
@@ -20,8 +20,9 @@ export interface CalcContext {
   crit?: boolean;
 }
 
-export function toCalcPokemon(p: BattlePokemon, role: 'attacker' | 'defender' = 'defender'): Pokemon {
+export function toCalcPokemon(p: BattlePokemon, role: 'attacker' | 'defender' = 'defender', extra: { alliesFainted?: number; abilityOn?: boolean } = {}): Pokemon {
   return new Pokemon(GEN, calcSpecies(p.set.species, role), {
+    ...extra,
     level: p.set.level,
     item: p.set.item,
     ability: p.set.ability,
@@ -35,6 +36,32 @@ export function toCalcPokemon(p: BattlePokemon, role: 'attacker' | 'defender' = 
     moves: p.set.moves,
     boostedStat: p.set.ability === 'Protosynthesis' || p.set.ability === 'Quark Drive' ? 'auto' : undefined,
   });
+}
+
+/** Active abilities on a side, other than `p`'s own (Friend Guard, Steely Spirit, Plus/Minus). */
+function allyAbilities(state: BattleState, side: SideID, p: BattlePokemon): string[] {
+  const sd = state.sides[side];
+  return sd.active
+    .map((i) => (i === null ? undefined : sd.team[i]))
+    .filter((q): q is BattlePokemon => !!q && q !== p && isUp(q))
+    .map((q) => q.set.ability ?? '');
+}
+
+/** Field and ally effects of abilities that the damage calc takes as flags. */
+function abilityFlags(state: BattleState, atkSide: SideID, a: BattlePokemon, d: BattlePokemon) {
+  const atkAllies = allyAbilities(state, atkSide, a);
+  const defAllies = allyAbilities(state, (1 - atkSide) as SideID, d);
+  const everyone = [...atkAllies, ...defAllies, a.set.ability, d.set.ability];
+  return {
+    fairyAura: everyone.includes('Fairy Aura'),
+    darkAura: everyone.includes('Dark Aura'),
+    auraBreak: everyone.includes('Aura Break'),
+    friendGuard: defAllies.includes('Friend Guard'),
+    steelySpirit: atkAllies.includes('Steely Spirit'),
+    plusMinus: (a.set.ability === 'Plus' || a.set.ability === 'Minus') && atkAllies.some((x) => x === 'Plus' || x === 'Minus'),
+    // Supreme Overlord: +10% per fainted teammate, up to 5.
+    alliesFainted: a.set.ability === 'Supreme Overlord' ? Math.min(5, state.sides[atkSide].team.filter((q) => q !== a && !isUp(q)).length) : 0,
+  };
 }
 
 function calcSide(state: BattleState, side: SideID, extra: Partial<Side> = {}): Side {
@@ -60,6 +87,7 @@ function cacheKey(state: BattleState, atkSide: SideID, a: BattlePokemon, d: Batt
     a.id,
     a.set.species,
     a.set.ability,
+    a.set.item,
     a.spreadLabel,
     Math.round(a.hp),
     a.status,
@@ -68,6 +96,7 @@ function cacheKey(state: BattleState, atkSide: SideID, a: BattlePokemon, d: Batt
     d.id,
     d.set.species,
     d.set.ability,
+    d.set.item,
     d.spreadLabel,
     Math.round(d.hp) === d.stats.hp, // Multiscale-style abilities care about full HP
     d.status,
@@ -80,6 +109,7 @@ function cacheKey(state: BattleState, atkSide: SideID, a: BattlePokemon, d: Batt
     state.field.weather,
     state.field.terrain,
     Object.values(ruinFlags(state)).join(),
+    Object.values(abilityFlags(state, atkSide, a, d)).join(),
     s[atkSide].tailwind > 0,
     s[1 - atkSide].reflect > 0,
     s[1 - atkSide].lightScreen > 0,
@@ -107,13 +137,17 @@ export function damage(
 
   const defSide = (1 - atkSide) as SideID;
   const ruin = ruinFlags(state);
+  const ab = abilityFlags(state, atkSide, attacker, defender);
   const field = new Field({
     gameType: ctx.multipleTargets === false ? 'Singles' : 'Doubles',
     weather: state.field.weather,
     terrain: state.field.terrain,
     ...ruin,
-    attackerSide: calcSide(state, atkSide, { isHelpingHand: !!ctx.helpingHand }),
-    defenderSide: calcSide(state, defSide),
+    isFairyAura: ab.fairyAura,
+    isDarkAura: ab.darkAura,
+    isAuraBreak: ab.auraBreak,
+    attackerSide: calcSide(state, atkSide, { isHelpingHand: !!ctx.helpingHand, isSteelySpirit: ab.steelySpirit }),
+    defenderSide: calcSide(state, defSide, { isFriendGuard: ab.friendGuard }),
   });
   const o = moveOverride(moveName);
   const overrides = o
@@ -122,7 +156,13 @@ export function damage(
       )
     : undefined;
   const move = new Move(GEN, moveName, { isCrit: ctx.crit, ...(overrides && Object.keys(overrides).length ? { overrides: overrides as never } : {}) });
-  const result = calculate(GEN, toCalcPokemon(attacker, 'attacker'), toCalcPokemon(defender), move, field);
+  const result = calculate(
+    GEN,
+    toCalcPokemon(attacker, 'attacker', { alliesFainted: ab.alliesFainted, abilityOn: ab.plusMinus || undefined }),
+    toCalcPokemon(defender),
+    move,
+    field,
+  );
   const raw = result.damage;
   let rolls: number[];
   if (typeof raw === 'number') rolls = Array(16).fill(raw);
@@ -189,6 +229,7 @@ export function pairKey(state: BattleState, atkSide: SideID, a: BattlePokemon, d
     ds.auroraVeil > 0,
     s[0].active.join(),
     s[1].active.join(),
+    s[atkSide].team.filter((p) => !isUp(p)).length, // Supreme Overlord
   ].join('|');
 }
 

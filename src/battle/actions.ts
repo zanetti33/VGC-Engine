@@ -1,5 +1,5 @@
 import { dex, megaForme, moveData, moveInfo } from '../data.js';
-import { activePokemon, benchOf, isCommanding, isTrapped, type BattleState, type SideID, type SlotID } from './state.js';
+import { activePokemon, benchOf, isCommanding, isTrapped, typesOf, type BattlePokemon, type BattleState, type SideID, type SlotID } from './state.js';
 
 export interface SlotRef {
   side: SideID;
@@ -31,12 +31,20 @@ export interface EnumerateOptions {
   megaUsed?: boolean;
 }
 
+/** Shadow Tag traps opposing Pokémon, except Ghosts, other Shadow Tag users and (Champions) Run Away. */
+function shadowTagged(state: BattleState, side: SideID, me: BattlePokemon): boolean {
+  if (typesOf(me).includes('Ghost') || me.set.ability === 'Shadow Tag' || me.set.ability === 'Run Away') return false;
+  const foe = (1 - side) as SideID;
+  return ([0, 1] as SlotID[]).some((sl) => activePokemon(state, foe, sl)?.set.ability === 'Shadow Tag');
+}
+
 export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts: EnumerateOptions = {}): Action[] {
   const me = activePokemon(state, side, slot);
   if (!me) return [{ kind: 'pass' }];
   // Commander: a Tatsugiri inside Dondozo cannot act.
   if (isCommanding(state, me)) return [{ kind: 'pass' }];
   const trapped = isTrapped(state, me);
+  const noSwitch = trapped || shadowTagged(state, side, me);
   const targetable = (sd: SideID, sl: SlotID) => {
     const t = activePokemon(state, sd, sl);
     return !!t && !isCommanding(state, t);
@@ -75,7 +83,7 @@ export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts
       out.push(...base.map((a) => ({ ...a, mega: true }) as Action));
     }
   }
-  if (opts.switches && !trapped) for (const to of bench) out.push({ kind: 'switch', to });
+  if (opts.switches && !noSwitch) for (const to of bench) out.push({ kind: 'switch', to });
   if (out.length === 0) out.push({ kind: 'pass' });
   return out;
 }

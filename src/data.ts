@@ -187,3 +187,20 @@ export function megaForme(set: { species: string; item?: string }): string | und
   const map = stone as Record<string, string>;
   return map[species.name] ?? map[species.baseSpecies];
 }
+
+/**
+ * Abilities of the Pokémon Champions Mega formes that @pkmn/dex still gets wrong (it predates
+ * them; values from Pokémon Showdown's data/pokedex.ts).
+ */
+const MEGA_ABILITY_FIXES: Record<string, string> = {
+  'Heatran-Mega': 'Water Compaction',
+  'Tatsugiri-Curly-Mega': 'Special Order',
+  'Tatsugiri-Droopy-Mega': 'Special Order',
+  'Tatsugiri-Stretchy-Mega': 'Special Order',
+};
+
+/** The ability a Mega forme has. */
+export function megaAbility(forme: string): string {
+  const species = dex.species.get(forme);
+  return MEGA_ABILITY_FIXES[species.name] ?? species.abilities[0];
+}

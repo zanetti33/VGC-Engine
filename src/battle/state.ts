@@ -42,6 +42,10 @@ export interface BattlePokemon {
   commanding?: boolean;
   /** Commander: the Tatsugiri forme inside this Dondozo (Order Up's boost); Dondozo cannot switch out. */
   commandedBy?: string;
+  /** Unburden: the held item was used up or lost while on the field (Speed doubled). */
+  unburden?: boolean;
+  /** Disguise already took a hit. */
+  disguiseBroken?: boolean;
 }
 
 export interface SideState {
@@ -180,4 +184,5 @@ export function isGrounded(p: BattlePokemon, s: BattleState): boolean {
 export function loseItem(p: BattlePokemon) {
   if (!p.set.item) return;
   p.set = { ...p.set, item: undefined };
+  if (p.set.ability === 'Unburden') p.unburden = true;
 }
