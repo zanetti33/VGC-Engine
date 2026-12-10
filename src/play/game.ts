@@ -9,7 +9,7 @@
 import { describeAction, slotActions, type Action, type JointAction } from '../battle/actions.js';
 import { applyReplacements, emptySlots, needsReplacement } from '../battle/replace.js';
 import { buildBoard, type BuiltBoard } from '../battle/setup.js';
-import { activePokemon, benchOf, cloneState, isUp, typesOf, type BattleState, type SideID, type SlotID } from '../battle/state.js';
+import { activePokemon, benchOf, cloneState, isCommanding, isUp, typesOf, type BattleState, type SideID, type SlotID } from '../battle/state.js';
 import { effectiveSpeed, resolveTurn, type PivotChooser } from '../battle/turn.js';
 import { dex, moveInfo } from '../data.js';
 import { applyStatSystem, type StatSystem } from '../format.js';
@@ -559,6 +559,7 @@ export class Game {
           lockedMove: p.lockedMove,
           charging: p.charging?.move,
           taunt: p.taunt,
+          commanding: isCommanding(s, p),
           // Only my own stats are known; the engine's are hidden like on an open team sheet.
           stats: sd === 0 ? p.stats : undefined,
           speed: sd === 0 ? Math.round(effectiveSpeed(s, sd, p)) : undefined,

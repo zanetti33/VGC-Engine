@@ -1,4 +1,5 @@
-import { activePokemon, type BattlePokemon, type BattleState, type SideID, type SlotID, type Terrain, type Weather } from './state.js';
+import { dex } from '../data.js';
+import { activePokemon, isUp, type BattlePokemon, type BattleState, type SideID, type SlotID, type Terrain, type Weather } from './state.js';
 
 const INTIMIDATE_IMMUNE = new Set([
   'Clear Body',
@@ -46,6 +47,34 @@ export function onSwitchIn(state: BattleState, side: SideID, p: BattlePokemon) {
   else if (ab === 'Grassy Surge') setTerrain(state, p, 'Grassy');
   else if (ab === 'Psychic Surge') setTerrain(state, p, 'Psychic');
   else if (ab === 'Misty Surge') setTerrain(state, p, 'Misty');
+  checkCommander(state, side);
+}
+
+const baseSpecies = (p: BattlePokemon) => dex.species.get(p.set.species).baseSpecies;
+
+/**
+ * Commander: when a Tatsugiri with Commander and a Dondozo are next to each other (either one
+ * switching in), Tatsugiri goes inside Dondozo and Dondozo gets +2 in every stat. From then on
+ * Tatsugiri cannot act or be hit, and neither can switch out, until Dondozo faints.
+ * `boost: false` only marks the pair (a board described mid-game already lists Dondozo's boosts).
+ */
+export function checkCommander(state: BattleState, side: SideID, boost = true) {
+  for (const slot of [0, 1] as SlotID[]) {
+    const t = activePokemon(state, side, slot);
+    if (!t || t.set.ability !== 'Commander' || baseSpecies(t) !== 'Tatsugiri') continue;
+    const ally = activePokemon(state, side, (1 - slot) as SlotID);
+    if (t.commanding) {
+      if (!ally || !isUp(ally) || ally.commandedBy === undefined) t.commanding = false;
+      continue;
+    }
+    if (!ally || baseSpecies(ally) !== 'Dondozo' || ally.commandedBy !== undefined) continue;
+    t.commanding = true;
+    ally.commandedBy = t.set.species;
+    if (boost) {
+      const by = ally.set.ability === 'Contrary' ? -2 : ally.set.ability === 'Simple' ? 4 : 2;
+      for (const k of ['atk', 'def', 'spa', 'spd', 'spe'] as const) ally.boosts[k] = Math.max(-6, Math.min(6, (ally.boosts[k] ?? 0) + by));
+    }
+  }
 }
 
 const WEATHER_ROCK: Record<string, string> = { Sun: 'Heat Rock', Rain: 'Damp Rock', Sand: 'Smooth Rock', Snow: 'Icy Rock' };

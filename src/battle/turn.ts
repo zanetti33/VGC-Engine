@@ -2,14 +2,16 @@ import { damage, koChance } from '../calc/damage.js';
 import { dex, megaForme, moveData, moveInfo } from '../data.js';
 import type { BoostID } from '../types.js';
 import { mechanics } from '../regulation/mechanics.js';
-import { onSwitchIn, setTerrain, setWeather } from './abilities.js';
+import { checkCommander, onSwitchIn, setTerrain, setWeather } from './abilities.js';
 import type { Action, JointAction, SlotRef } from './actions.js';
 import { applyReplacements, greedyReplacement, needsReplacement } from './replace.js';
 import {
   activePokemon,
   cloneState,
   computeStats,
+  isCommanding,
   isGrounded,
+  isTrapped,
   isUp,
   loseItem,
   typesOf,
@@ -388,7 +390,8 @@ export function resolveTurn(input: BattleState, actions: [JointAction, JointActi
       const p = activePokemon(s, side, slot);
       if (!p) continue;
       if (a.kind === 'move' && a.tera && p.set.teraType && !s.sides[side].team.some((x) => x.terastallized)) p.terastallized = true;
-      if (a.kind === 'switch' && isUp(s.sides[side].team[a.to]) && !s.sides[side].active.includes(a.to)) switchOut(s, side, slot, a.to);
+      if (a.kind === 'switch' && isUp(s.sides[side].team[a.to]) && !s.sides[side].active.includes(a.to) && !isTrapped(s, p))
+        switchOut(s, side, slot, a.to);
     }
 
   // Mega Evolution happens after switches and before moves, fastest first, and uses the new
@@ -458,6 +461,8 @@ export function switchOut(s: BattleState, side: SideID, slot: SlotID, to: number
     out.lockedMove = undefined;
     out.charging = undefined;
     out.taunt = 0;
+    out.commanding = undefined;
+    out.commandedBy = undefined;
     if (out.set.ability === 'Regenerator' && isUp(out)) out.hp = Math.min(out.stats.hp, out.hp + out.stats.hp / 3);
     if (out.set.ability === 'Natural Cure') out.status = undefined;
     if (out.status === 'tox') out.toxicCounter = 0;
@@ -481,6 +486,8 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
   const p = s.sides[m.side].team[m.index];
   // The Pokémon may have been switched out of this slot or knocked out before acting.
   if (s.sides[m.side].active[m.slot] !== m.index || !isUp(p)) return;
+  // Commander: a Tatsugiri inside Dondozo does nothing (its action is cancelled).
+  if (isCommanding(s, p)) return;
   const data = moveData(m.action.move);
   const info = moveInfo(m.action.move);
   ctx.moved.add(p.id);
@@ -733,6 +740,11 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
   }
 
   if (anyHit > 0 && info.category !== 'Status') {
+    // Order Up from a Dondozo holding a Tatsugiri: +1 Atk (Curly), Def (Droopy) or Spe (Stretchy).
+    if (data.id === 'orderup' && p.commandedBy && act >= 0.5) {
+      const forme = dex.species.get(p.commandedBy).forme;
+      applyBoosts(p, forme.startsWith('Droopy') ? { def: 1 } : forme.startsWith('Stretchy') ? { spe: 1 } : { atk: 1 });
+    }
     if (p.set.item === 'Life Orb' && p.set.ability !== 'Magic Guard' && p.set.ability !== 'Sheer Force') p.hp -= (anyHit * p.stats.hp) / 10;
     if (data.self?.boosts && act >= 0.5) applyBoosts(p, data.self.boosts);
     if (data.secondary?.self?.boosts && act >= 0.5 && (ctx.rng ? anyHit >= 0.5 && ctx.roll((data.secondary.chance ?? 100) / 100) : (data.secondary.chance ?? 100) >= 100))
@@ -748,7 +760,7 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
   // Pivot moves (U-turn, Volt Switch, Parting Shot, Flip Turn) switch out as soon as they take
   // effect, so later moves this turn hit the Pokémon coming in. The replacement is the one planned in
   // the action (search) or, in a real game, chosen right now through `choosePivot`.
-  if (data.selfSwitch && isUp(p) && anyHit >= 0.5) {
+  if (data.selfSwitch && isUp(p) && anyHit >= 0.5 && !isTrapped(s, p)) {
     const bench = sd.team.map((_, i) => i).filter((i) => isUp(sd.team[i]) && !sd.active.includes(i));
     let to = m.action.switchTo;
     if ((to === undefined || !bench.includes(to)) && ctx.choosePivot && bench.length > 0) to = ctx.choosePivot(s, m.side, m.slot, bench);
@@ -769,10 +781,11 @@ function pickTargets(
 ): WeightedTarget[] {
   const foe = (1 - m.side) as SideID;
   const allySlot = (1 - m.slot) as SlotID;
-  const up = (x: BattlePokemon | undefined): x is BattlePokemon => !!x;
+  // Commander: a Tatsugiri inside Dondozo cannot be hit by anything, spread moves included.
+  const up = (x: BattlePokemon | undefined): x is BattlePokemon => !!x && !isCommanding(s, x);
   if (kind === 'single-ally') {
     const t = activePokemon(s, m.side, allySlot);
-    return t ? [{ t, w: 1 }] : [];
+    return up(t) ? [{ t, w: 1 }] : [];
   }
   if (kind === 'all-foes') return [activePokemon(s, foe, 0), activePokemon(s, foe, 1)].filter(up).map((t) => ({ t, w: 1 }));
   if (kind === 'all-others') {
@@ -782,7 +795,12 @@ function pickTargets(
 
   const target: SlotRef | undefined = m.action.target ?? p.charging?.target;
   const wanted = target && target.side === foe ? activePokemon(s, foe, target.slot) : undefined;
-  const t = wanted ?? activePokemon(s, foe, 0) ?? activePokemon(s, foe, 1);
+  // A move aimed at a Tatsugiri that is inside Dondozo fails (it is not redirected).
+  if (wanted && isCommanding(s, wanted)) {
+    ctx.say(`  → ${nameOf(wanted)} is inside its Dondozo (Commander): the move fails`);
+    return [];
+  }
+  const t = wanted ?? [activePokemon(s, foe, 0), activePokemon(s, foe, 1)].find(up);
   if (!t) return [];
 
   // Follow Me / Rage Powder pull single-target moves.
@@ -883,6 +901,8 @@ function endOfTurn(s: BattleState, startedActive: Set<string>, ctx: TurnContext)
       const idx = sd.active[slot];
       if (idx !== null && !isUp(sd.team[idx])) sd.active[slot] = null;
     }
+    // Commander ends when Dondozo faints: Tatsugiri comes back out.
+    checkCommander(s, side);
   }
   s.turn += 1;
 }

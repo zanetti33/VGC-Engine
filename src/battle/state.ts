@@ -38,6 +38,10 @@ export interface BattlePokemon {
   lockedMove?: string;
   /** Two-turn move being charged, released next turn. */
   charging?: { move: string; target?: { side: SideID; slot: SlotID } };
+  /** Commander: this Tatsugiri is inside its ally Dondozo (it cannot act, be targeted or switch out). */
+  commanding?: boolean;
+  /** Commander: the Tatsugiri forme inside this Dondozo (Order Up's boost); Dondozo cannot switch out. */
+  commandedBy?: string;
 }
 
 export interface SideState {
@@ -122,6 +126,28 @@ export function activePokemon(s: BattleState, side: SideID, slot: SlotID): Battl
   if (idx === null) return undefined;
   const p = s.sides[side].team[idx];
   return isUp(p) ? p : undefined;
+}
+
+/**
+ * True while this Pokémon is a Tatsugiri inside its ally Dondozo (Commander): it skips its moves and
+ * no move can hit it. It ends when Dondozo faints.
+ */
+export function isCommanding(s: BattleState, p: BattlePokemon): boolean {
+  if (!p.commanding) return false;
+  for (const side of [0, 1] as SideID[]) {
+    const sd = s.sides[side];
+    const slot = sd.active.findIndex((i) => i !== null && sd.team[i] === p);
+    if (slot < 0) continue;
+    const allyIdx = sd.active[1 - slot];
+    const ally = allyIdx === null ? undefined : sd.team[allyIdx];
+    return !!ally && ally.commandedBy !== undefined && isUp(ally);
+  }
+  return false;
+}
+
+/** Commander keeps both Tatsugiri (while inside) and its Dondozo from switching out. */
+export function isTrapped(s: BattleState, p: BattlePokemon): boolean {
+  return p.commandedBy !== undefined || isCommanding(s, p);
 }
 
 /** A Pokémon counts as fainted once it is very unlikely to still be standing. */
