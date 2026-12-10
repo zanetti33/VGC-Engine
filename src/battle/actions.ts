@@ -1,5 +1,5 @@
 import { dex, megaForme, moveData, moveInfo } from '../data.js';
-import { activePokemon, benchOf, isCommanding, isTrapped, typesOf, type BattlePokemon, type BattleState, type SideID, type SlotID } from './state.js';
+import { activePokemon, benchOf, displayName, isCommanding, isTrapped, typesOf, type BattlePokemon, type BattleState, type SideID, type SlotID } from './state.js';
 
 export interface SlotRef {
   side: SideID;
@@ -60,6 +60,7 @@ export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts
     const data = moveData(name);
     if (me.lockedMove && me.set.item?.startsWith('Choice') && info.name !== me.lockedMove) continue;
     if (info.category === 'Status' && (me.taunt > 0 || me.set.item === 'Assault Vest')) continue;
+    if (me.disabled?.move === info.name) continue;
     if ((data.id === 'fakeout' || data.id === 'firstimpression') && !me.freshlyIn) continue;
     let base: Action[] = [];
     if (info.target === 'single-foe') {
@@ -114,22 +115,22 @@ export function jointActions(state: BattleState, side: SideID, opts: EnumerateOp
 
 export function describeAction(state: BattleState, side: SideID, slot: SlotID, a: Action): string {
   const me = activePokemon(state, side, slot);
-  const who = me ? me.set.nickname ?? me.set.species : `slot ${slot + 1}`;
+  const who = me ? displayName(me) : `slot ${slot + 1}`;
   if (a.kind === 'pass') return me && isCommanding(state, me) ? `${who}: (inside Dondozo, Commander)` : `${who}: (nothing)`;
   if (a.kind === 'switch') {
     const p = state.sides[side].team[a.to];
-    return `${who}: switch to ${p.set.nickname ?? p.set.species}`;
+    return `${who}: switch to ${displayName(p)}`;
   }
   let target = '';
   if (a.target) {
     const t = activePokemon(state, a.target.side, a.target.slot);
-    const name = t ? t.set.nickname ?? t.set.species : `slot ${a.target.slot + 1}`;
+    const name = t ? displayName(t) : `slot ${a.target.slot + 1}`;
     target = a.target.side === side ? ` → ally ${name}` : ` → ${name}`;
   }
   let pivot = '';
   if (a.switchTo !== undefined) {
     const p = state.sides[side].team[a.switchTo];
-    pivot = ` (then ${p.set.nickname ?? p.set.species})`;
+    pivot = ` (then ${displayName(p)})`;
   }
   return `${who}: ${a.mega ? 'Mega + ' : ''}${a.tera ? 'Tera + ' : ''}${a.move}${target}${pivot}`;
 }

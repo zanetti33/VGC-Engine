@@ -169,6 +169,7 @@ function monCard(p, side) {
     p.terastallized ? `<span class="chip">Tera ${esc(p.teraType)}</span>` : '',
     p.lockedMove ? `<span class="chip">bloccato: ${esc(p.lockedMove)}</span>` : '',
     p.charging ? `<span class="chip">carica ${esc(p.charging)}</span>` : '',
+    p.disabled ? `<span class="chip">inibita: ${esc(p.disabled)}</span>` : '',
     p.taunt ? `<span class="chip">Provocato ${p.taunt}</span>` : '',
   ].join(' ');
   return `<div class="mon ${p.fainted ? 'fainted' : ''}">
@@ -193,6 +194,7 @@ function sideConditions(sd) {
   if (sd.reflect) c.push(`Riflesso ${sd.reflect}`);
   if (sd.lightScreen) c.push(`Schermoluce ${sd.lightScreen}`);
   if (sd.auroraVeil) c.push(`Velaurora ${sd.auroraVeil}`);
+  if (sd.toxicSpikes) c.push(`Fielepunte ×${sd.toxicSpikes}`);
   return c.map((x) => `<span class="chip">${x}</span>`).join(' ');
 }
 

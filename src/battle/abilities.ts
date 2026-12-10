@@ -1,6 +1,7 @@
 import { dex } from '../data.js';
 import type { BoostID } from '../types.js';
-import { activePokemon, isUp, loseItem, type BattlePokemon, type BattleState, type SideID, type SlotID, type Terrain, type Weather } from './state.js';
+import { inflict, statusImmune } from './status.js';
+import { activePokemon, isCommanding, isGrounded, isUp, loseItem, typesOf, type BattlePokemon, type BattleState, type SideID, type SlotID, type Terrain, type Weather } from './state.js';
 
 const INTIMIDATE_IMMUNE = new Set([
   'Clear Body',
@@ -60,8 +61,59 @@ const foesOf = (state: BattleState, side: SideID) =>
 const allyOf = (state: BattleState, side: SideID, p: BattlePokemon) =>
   ([0, 1] as SlotID[]).map((sl) => activePokemon(state, side, sl)).find((q) => q && q !== p);
 
+/** Imposter: transform into the opposing Pokémon facing it (stats but HP, boosts, ability, moves). */
+export function transformInto(p: BattlePokemon, target: BattlePokemon) {
+  if (p.transformed || target.transformed || target.illusion !== undefined) return false;
+  p.transformed = { set: p.set, stats: p.stats, nature: p.nature, evs: p.evs, ivs: p.ivs };
+  p.set = { ...p.set, species: target.set.species, ability: target.set.ability, moves: [...target.set.moves] };
+  p.nature = target.nature;
+  p.evs = target.evs;
+  p.ivs = target.ivs;
+  p.stats = { ...target.stats, hp: p.stats.hp };
+  p.boosts = { ...target.boosts };
+  p.lockedMove = undefined;
+  return true;
+}
+
+/** Undo Transform when the Pokémon leaves the field (it keeps its current item and HP). */
+export function revertTransform(p: BattlePokemon) {
+  const t = p.transformed;
+  if (!t) return;
+  p.set = { ...t.set, item: p.set.item };
+  p.stats = t.stats;
+  p.nature = t.nature;
+  p.evs = t.evs;
+  p.ivs = t.ivs;
+  p.transformed = undefined;
+}
+
+/** Toxic Spikes on the Pokémon's side poison it when it lands (a grounded Poison type clears them). */
+function toxicSpikesOnEntry(state: BattleState, side: SideID, p: BattlePokemon) {
+  const sd = state.sides[side];
+  const layers = sd.toxicSpikes ?? 0;
+  if (layers <= 0 || !isGrounded(p, state)) return;
+  if (typesOf(p).includes('Poison')) sd.toxicSpikes = 0;
+  else if (p.set.item !== 'Heavy-Duty Boots' && !statusImmune(state, p, 'psn', '')) inflict(p, layers >= 2 ? 'tox' : 'psn');
+}
+
 /** Run switch-in abilities for a Pokémon that just entered the field. */
 export function onSwitchIn(state: BattleState, side: SideID, p: BattlePokemon) {
+  toxicSpikesOnEntry(state, side, p);
+  if (p.set.ability === 'Illusion') {
+    // Disguised as the last Pokémon of its team still able to battle that is not on the field.
+    const sd = state.sides[side];
+    const idx = sd.team.map((_, i) => i).filter((i) => sd.team[i] !== p && isUp(sd.team[i]) && !sd.active.includes(i));
+    const as = idx.length ? sd.team[idx[idx.length - 1]] : undefined;
+    p.illusion = as ? { index: idx[idx.length - 1], name: as.set.nickname ?? as.set.species } : undefined;
+  }
+  if (p.set.ability === 'Imposter') {
+    const mine = state.sides[side].active.findIndex((i) => i !== null && state.sides[side].team[i] === p);
+    const facing = mine < 0 ? undefined : activePokemon(state, (1 - side) as SideID, (1 - mine) as SlotID);
+    const target = facing ?? foesOf(state, side)[0];
+    if (target && !isCommanding(state, target)) transformInto(p, target);
+    checkCommander(state, side);
+    return; // a transformed Pokémon does not run its new ability's switch-in effect
+  }
   if (p.set.ability === 'Trace') {
     const copy = foesOf(state, side).map((q) => q.set.ability).find((a) => a && !UNTRACEABLE.has(a));
     if (copy) p.set = { ...p.set, ability: copy };
