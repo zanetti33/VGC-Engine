@@ -46,6 +46,14 @@ export interface BattlePokemon {
   unburden?: boolean;
   /** Disguise already took a hit. */
   disguiseBroken?: boolean;
+  /** Last move it used while on the field (Disable, Cursed Body). */
+  lastMove?: string;
+  /** Disable / Cursed Body: this move cannot be used for `turns` more end-of-turns. */
+  disabled?: { move: string; turns: number };
+  /** Imposter / Transform: what the Pokémon was before, restored when it leaves the field. */
+  transformed?: { set: TeamMember; stats: StatsTable; nature: string; evs: StatsTable; ivs: StatsTable };
+  /** Illusion: the team member it is disguised as (index in its team and name), until a damaging hit. */
+  illusion?: { index: number; name: string };
 }
 
 export interface SideState {
@@ -56,6 +64,8 @@ export interface SideState {
   reflect: number;
   lightScreen: number;
   auroraVeil: number;
+  /** Toxic Spikes layers on this side (1: poison, 2: bad poison). */
+  toxicSpikes?: number;
 }
 
 export type Weather = 'Sun' | 'Rain' | 'Sand' | 'Snow' | 'Harsh Sunshine' | 'Heavy Rain' | 'Strong Winds';
@@ -118,7 +128,7 @@ export function cloneState(s: BattleState): BattleState {
     sides: s.sides.map((side) => ({
       ...side,
       active: [...side.active] as [number | null, number | null],
-      team: side.team.map((p) => ({ ...p, boosts: { ...p.boosts } })),
+      team: side.team.map((p) => ({ ...p, boosts: { ...p.boosts }, disabled: p.disabled && { ...p.disabled } })),
       // `set` objects are shared between clones: code that changes a set (Mega Evolution, losing an
       // item) must replace p.set with a copy rather than mutate it.
     })) as [SideState, SideState],
@@ -185,4 +195,9 @@ export function loseItem(p: BattlePokemon) {
   if (!p.set.item) return;
   p.set = { ...p.set, item: undefined };
   if (p.set.ability === 'Unburden') p.unburden = true;
+}
+
+/** The name other players see: an Illusion shows the Pokémon it is disguised as. */
+export function displayName(p: BattlePokemon): string {
+  return p.illusion?.name ?? p.set.nickname ?? p.transformed?.set.species ?? p.set.species;
 }

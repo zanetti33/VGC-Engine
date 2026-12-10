@@ -2,13 +2,15 @@ import { damage, koChance } from '../calc/damage.js';
 import { dex, megaAbility, megaForme, moveData, moveInfo } from '../data.js';
 import type { BoostID } from '../types.js';
 import { mechanics } from '../regulation/mechanics.js';
-import { checkCommander, onSwitchIn, setTerrain, setWeather } from './abilities.js';
+import { checkCommander, onSwitchIn, revertTransform, setTerrain, setWeather } from './abilities.js';
 import type { Action, JointAction, SlotRef } from './actions.js';
+import { inflict, partnerOf, powderImmune, statusImmune } from './status.js';
 import { applyReplacements, greedyReplacement, needsReplacement } from './replace.js';
 import {
   activePokemon,
   cloneState,
   computeStats,
+  displayName,
   isCommanding,
   isGrounded,
   isTrapped,
@@ -139,18 +141,7 @@ export function applyBoosts(p: BattlePokemon, boosts: Partial<Record<string, num
   }
 }
 
-function powderImmune(p: BattlePokemon): boolean {
-  return typesOf(p).includes('Grass') || p.set.item === 'Safety Goggles' || p.set.ability === 'Overcoat';
-}
 
-/** The Pokémon next to `p` on its own side, if any. */
-function partnerOf(s: BattleState, p: BattlePokemon): BattlePokemon | undefined {
-  for (const side of [0, 1] as SideID[]) {
-    if (!s.sides[side].team.includes(p)) continue;
-    return ([0, 1] as SlotID[]).map((sl) => activePokemon(s, side, sl)).find((q) => q && q !== p && isUp(q));
-  }
-  return undefined;
-}
 
 /** Abilities that make a Pokémon immune to moves of a type, status moves included. */
 const TYPE_ABSORB: Record<string, string[]> = {
@@ -166,35 +157,7 @@ function absorbsStatusMove(t: BattlePokemon, moveType: string): boolean {
   return (TYPE_ABSORB[moveType] ?? []).includes(t.set.ability ?? '');
 }
 
-function statusImmune(s: BattleState, p: BattlePokemon, status: Status, moveId: string): boolean {
-  const types = typesOf(p);
-  if (p.status) return true;
-  const partner = partnerOf(s, p);
-  const veil = (ab: string) => p.set.ability === ab || partner?.set.ability === ab;
-  // Leaf Guard in sun; Sweet Veil, Pastel Veil and Flower Veil also cover the partner.
-  if (p.set.ability === 'Leaf Guard' && (s.field.weather === 'Sun' || s.field.weather === 'Harsh Sunshine')) return true;
-  if (status === 'slp' && veil('Sweet Veil')) return true;
-  if ((status === 'psn' || status === 'tox') && veil('Pastel Veil')) return true;
-  if (types.includes('Grass') && veil('Flower Veil')) return true;
-  if (p.set.ability === 'Purifying Salt' || p.set.ability === 'Comatose') return true;
-  if (isGrounded(p, s) && s.field.terrain === 'Misty') return true;
-  if (status === 'slp' && isGrounded(p, s) && s.field.terrain === 'Electric') return true;
-  if (status === 'par' && (types.includes('Electric') || p.set.ability === 'Limber')) return true;
-  if (status === 'brn' && (types.includes('Fire') || ['Water Veil', 'Water Bubble', 'Thermal Exchange'].includes(p.set.ability ?? ''))) return true;
-  if ((status === 'psn' || status === 'tox') && (types.includes('Poison') || types.includes('Steel') || p.set.ability === 'Immunity'))
-    return true;
-  if (status === 'frz' && (types.includes('Ice') || p.set.ability === 'Magma Armor')) return true;
-  if (moveId === 'thunderwave' && types.includes('Ground')) return true;
-  if (moveData(moveId).flags.powder && powderImmune(p)) return true;
-  if (status === 'slp' && ['Insomnia', 'Vital Spirit'].includes(p.set.ability ?? '')) return true;
-  return false;
-}
 
-function inflict(p: BattlePokemon, status: Status) {
-  p.status = status;
-  p.sleepTurns = 0;
-  p.toxicCounter = 0;
-}
 
 /** Chance that a Pokémon gets to act this turn because of its status (see regulation/mechanics.ts). */
 function statusActChance(p: BattlePokemon, data: MoveData, ctx?: TurnContext): number {
@@ -330,7 +293,7 @@ class TurnContext {
   }
 }
 
-const nameOf = (p: BattlePokemon) => p.set.nickname ?? p.set.species;
+const nameOf = (p: BattlePokemon) => displayName(p);
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
 function needsCharge(s: BattleState, p: BattlePokemon, data: MoveData): boolean {
@@ -463,8 +426,12 @@ export function switchOut(s: BattleState, side: SideID, slot: SlotID, to: number
     out.lockedMove = undefined;
     out.charging = undefined;
     out.taunt = 0;
+    revertTransform(out);
     out.commanding = undefined;
     out.commandedBy = undefined;
+    out.lastMove = undefined;
+    out.disabled = undefined;
+    out.illusion = undefined;
     out.unburden = undefined;
     // Zero to Hero: Palafin comes back as Palafin-Hero for the rest of the battle.
     if (out.set.ability === 'Zero to Hero' && out.set.species === 'Palafin' && isUp(out)) {
@@ -498,6 +465,11 @@ function protectBlocks(data: MoveData, attacker: BattlePokemon): boolean {
 function piercesProtect(data: MoveData, attacker: BattlePokemon): boolean {
   if (!data.flags.protect || !data.flags.contact || data.category === 'Status') return false;
   return attacker.set.ability === 'Piercing Drill' || (attacker.set.ability === 'Unseen Fist' && !!mechanics().champions);
+}
+
+/** Aroma Veil protects the holder and its partner from Taunt, Disable and Cursed Body. */
+function aromaVeiled(s: BattleState, p: BattlePokemon): boolean {
+  return p.set.ability === 'Aroma Veil' || partnerOf(s, p)?.set.ability === 'Aroma Veil';
 }
 
 const ATE: Record<string, string> = { Aerilate: 'Flying', Pixilate: 'Fairy', Refrigerate: 'Ice', Galvanize: 'Electric', Dragonize: 'Dragon' };
@@ -544,6 +516,20 @@ function afterHit(
     if (tAb === 'Innards Out' && !magicGuard) p.hp = Math.max(0, p.hp - ko * hpBefore);
   }
   if (!landed) return;
+  if (t.illusion) {
+    ctx.say(`  ${nameOf(t)}'s illusion wore off: it is ${t.set.nickname ?? t.set.species}!`);
+    t.illusion = undefined;
+  }
+  // Toxic Debris: a physical hit scatters Toxic Spikes under the attacker's side.
+  if (tAb === 'Toxic Debris' && data.category === 'Physical') {
+    const sd = s.sides[s.sides[side].team.includes(t) ? ((1 - side) as SideID) : side];
+    sd.toxicSpikes = Math.min(2, (sd.toxicSpikes ?? 0) + 1);
+  }
+  // Cursed Body: 30% to disable the move that hit (rolled in a real game only).
+  if (ctx.rng && tAb === 'Cursed Body' && !p.disabled && isUp(p) && !aromaVeiled(s, p) && ctx.roll(0.3)) {
+    p.disabled = { move: data.name, turns: 4 };
+    ctx.say(`  → ${nameOf(p)}'s ${data.name} is disabled (Cursed Body)`);
+  }
   if (tAb === 'Spicy Spray') tryStatus(s, ctx, p, 'brn', 'Spicy Spray');
   if (contact && tAb === 'Gooey') applyBoosts(p, { spe: -1 }, true);
   // 30% contact effects: rolled in a real game, left out of the expectation (like other secondaries).
@@ -609,6 +595,11 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
     ctx.say(`  ...but it ${why}`);
     return;
   }
+  if (p.disabled && p.disabled.move === info.name) {
+    ctx.say(`  ...but ${info.name} is disabled`);
+    return;
+  }
+  p.lastMove = info.name;
   if (p.taunt > 0 && info.category === 'Status') return;
   if (p.set.item === 'Assault Vest' && info.category === 'Status') return;
   const foe = (1 - m.side) as SideID;
@@ -677,6 +668,10 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
     else if (data.sideCondition === 'reflect') sd.reflect = p.set.item === 'Light Clay' ? 8 : 5;
     else if (data.sideCondition === 'lightscreen') sd.lightScreen = p.set.item === 'Light Clay' ? 8 : 5;
     else if (data.sideCondition === 'auroraveil' && s.field.weather === 'Snow') sd.auroraVeil = p.set.item === 'Light Clay' ? 8 : 5;
+    if (data.sideCondition === 'toxicspikes') {
+      const fs = s.sides[foe];
+      fs.toxicSpikes = Math.min(2, (fs.toxicSpikes ?? 0) + 1);
+    }
     if (data.pseudoWeather === 'trickroom') s.field.trickRoom = s.field.trickRoom > 0 ? 0 : 5;
     const w = data.weather ? WEATHER_MOVES[data.weather.toLowerCase()] : undefined;
     if (w) setWeather(s, p, w);
@@ -745,6 +740,14 @@ function runMove(s: BattleState, ctx: TurnContext, m: Mover) {
       }
       const boosts = data.boosts ?? EXTRA_TARGET_BOOSTS[data.id];
       if (boosts && data.target !== 'self') applyBoosts(t, boosts, !ally);
+      if (data.volatileStatus === 'disable' && !ally && t.lastMove && !t.disabled && !aromaVeiled(s, t)) {
+        if (t.set.item === 'Mental Herb') loseItem(t);
+        else {
+          // Lasts through 4 more end-of-turns, counting this one if the target still has to move.
+          t.disabled = { move: t.lastMove, turns: ctx.moved.has(t.id) ? 5 : 4 };
+          ctx.say(`  → ${nameOf(t)}'s ${t.lastMove} is disabled`);
+        }
+      }
       if (data.volatileStatus === 'taunt' && !['Oblivious'].includes(t.set.ability ?? '') && t.set.ability !== 'Aroma Veil' && partnerOf(s, t)?.set.ability !== 'Aroma Veil') {
         if (t.set.item === 'Mental Herb') loseItem(t);
         else t.taunt = ctx.moved.has(t.id) ? 4 : 3;
@@ -1004,6 +1007,7 @@ function endOfTurn(s: BattleState, startedActive: Set<string>, ctx: TurnContext)
       if (p.hp <= 0) p.alive = 0;
       p.protectedLastTurn = protectedNow.has(p.id);
       if (p.taunt > 0) p.taunt -= 1;
+      if (p.disabled && --p.disabled.turns <= 0) p.disabled = undefined;
       if (ctx.rng && p.alive > 0 && p.set.ability === 'Moody') moody(p, ctx);
       // Speed Boost: +1 Speed at the end of every turn it started on the field.
       if (p.set.ability === 'Speed Boost' && startedActive.has(p.id)) applyBoosts(p, { spe: 1 });

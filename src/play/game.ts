@@ -9,7 +9,7 @@
 import { describeAction, slotActions, type Action, type JointAction } from '../battle/actions.js';
 import { applyReplacements, emptySlots, needsReplacement } from '../battle/replace.js';
 import { buildBoard, type BuiltBoard } from '../battle/setup.js';
-import { activePokemon, benchOf, cloneState, isCommanding, isUp, typesOf, type BattleState, type SideID, type SlotID } from '../battle/state.js';
+import { activePokemon, benchOf, cloneState, displayName, isCommanding, isUp, typesOf, type BattleState, type SideID, type SlotID } from '../battle/state.js';
 import { effectiveSpeed, resolveTurn, type PivotChooser } from '../battle/turn.js';
 import { dex, moveInfo } from '../data.js';
 import { applyStatSystem, type StatSystem } from '../format.js';
@@ -259,7 +259,7 @@ export class Game {
         type: data.type,
         category: info.category,
         basePower: info.basePower,
-        targetName: t ? (a.target!.side === 0 ? 'ally ' : '') + nameOf(t.set) : undefined,
+        targetName: t ? (a.target!.side === 0 ? 'ally ' : '') + displayName(t) : undefined,
         tera: a.tera,
         mega: a.mega,
       };
@@ -462,7 +462,7 @@ export class Game {
     this.botReplace = undefined;
     const next = cloneState(s);
     applyReplacements(next, [unique, theirs], (side, idx) => effectiveSpeed(next, side, next.sides[side].team[idx]));
-    const names = (side: SideID, c: number[]) => c.map((i) => nameOf(next.sides[side].team[i].set));
+    const names = (side: SideID, c: number[]) => c.map((i) => displayName(next.sides[side].team[i]));
     const last = this.history[this.history.length - 1];
     const text = [
       ...(unique.length ? [`You send in ${names(0, unique).join(' + ')}`] : []),
@@ -497,7 +497,7 @@ export class Game {
       this.botReplace = undefined;
       applyReplacements(s, [[], theirs], (side, idx) => effectiveSpeed(s, side, s.sides[side].team[idx]));
       const last = this.history[this.history.length - 1];
-      const text = `Opponent sends in ${theirs.map((i) => nameOf(s.sides[1].team[i].set)).join(' + ')}`;
+      const text = `Opponent sends in ${theirs.map((i) => displayName(s.sides[1].team[i])).join(' + ')}`;
       if (last) this.history[this.history.length - 1] = { ...last, replacements: [...(last.replacements ?? []), text] };
     }
     this.phase = 'turn';
@@ -538,15 +538,20 @@ export class Game {
         reflect: st.reflect,
         lightScreen: st.lightScreen,
         auroraVeil: st.auroraVeil,
+        toxicSpikes: st.toxicSpikes ?? 0,
         active: st.active,
-        team: st.team.map((p, i) => ({
+        team: st.team.map((p, i) => {
+          // The engine's Zoroark shows up as the Pokémon its Illusion copies until it is hit.
+          const shown = sd === 1 && p.illusion ? st.team[p.illusion.index] : p;
+          return {
           index: i,
-          name: nameOf(p.set),
-          species: p.set.species,
-          types: typesOf(p),
-          item: p.set.item,
-          ability: p.set.ability,
-          moves: p.set.moves,
+          name: displayName(shown),
+          species: shown.set.species,
+          types: typesOf(shown),
+          item: shown.set.item,
+          ability: shown.set.ability,
+          moves: shown.set.moves,
+          disabled: p.disabled?.move,
           hp: Math.round(p.hp),
           maxHp: p.stats.hp,
           hpPct: Math.round((1000 * p.hp) / p.stats.hp) / 10,
@@ -563,7 +568,8 @@ export class Game {
           // Only my own stats are known; the engine's are hidden like on an open team sheet.
           stats: sd === 0 ? p.stats : undefined,
           speed: sd === 0 ? Math.round(effectiveSpeed(s, sd, p)) : undefined,
-        })),
+          };
+        }),
       };
     };
     const extra: Record<string, unknown> = {};

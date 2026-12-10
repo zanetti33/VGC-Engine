@@ -39,7 +39,7 @@ It knows everything about my team and only the open team sheet (species, ability
 - [x] Gen 8+ dynamic Speed order, Sucker Punch, Prankster vs Dark, Psychic Terrain, pivot moves, Regenerator.
 - [x] Commander (Tatsugiri inside Dondozo: +2 to every stat, cannot be hit, act or switch until Dondozo faints).
 - [x] Reg M-D abilities: Unburden and terrain seeds, Mega abilities missing from @pkmn/dex (Water Compaction, Special Order), Spicy Spray, Piercing Drill / Champions Unseen Fist, Shadow Tag, Fairy Aura, Friend Guard, Steely Spirit, Supreme Overlord, Emergency Exit, Zero to Hero, Disguise, Moxie, Speed Boost, Trace, Download, Costar, Hospitality and more.
-- [ ] Cursed Body (needs Disable), Toxic Debris (needs Toxic Spikes), Illusion, Imposter.
+- [x] Disable and Cursed Body, Toxic Spikes and Toxic Debris, Imposter (Transform), Illusion (shown in the play page; the search still knows who is who).
 - [ ] Encore, Ally Switch, Pollen Puff on an ally, resist berries used up.
 
 ### M5: Search (basic in v0.1)

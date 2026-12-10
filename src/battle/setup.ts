@@ -37,6 +37,8 @@ export interface SideStateInput {
   reflect?: number;
   lightScreen?: number;
   auroraVeil?: number;
+  /** Toxic Spikes layers on this side (0-2). */
+  toxicSpikes?: number;
   teraUsed?: boolean;
   megaUsed?: boolean;
   pokemon?: Record<string, PokemonStateInput>;
@@ -104,6 +106,7 @@ function buildSide(tag: string, team: TeamMember[], input: SideStateInput, sprea
   side.reflect = input.reflect ?? 0;
   side.lightScreen = input.lightScreen ?? 0;
   side.auroraVeil = input.auroraVeil ?? 0;
+  side.toxicSpikes = input.toxicSpikes ?? 0;
   const reorderedSpreads = spreads ? order.map((i) => spreads[i]) : [];
   return {
     side,
