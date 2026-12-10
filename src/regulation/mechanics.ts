@@ -14,6 +14,8 @@ export interface Mechanics {
   /** Attempts after which the status is certainly gone. */
   sleepMaxAttempts: number;
   freezeMaxAttempts: number;
+  /** Pokémon Champions rules (Unseen Fist through Protect for 1/4 damage, ...). */
+  champions?: boolean;
 }
 
 /** Scarlet/Violet: full paralysis 25%, sleep 1-3 turns, 20% thaw per turn. */
@@ -35,6 +37,7 @@ export const CHAMPIONS_MECHANICS: Mechanics = {
   thawChance: (k) => (k >= 3 ? 1 : 0.25),
   sleepMaxAttempts: 3,
   freezeMaxAttempts: 3,
+  champions: true,
 };
 
 export function mechanics(): Mechanics {

@@ -315,7 +315,7 @@ function slotPanel(slot) {
     return `<div class="move"><span class="mname">${typeTag(o.type)} ${esc(move)}</span><span class="muted" style="font-size:12px;min-width:52px">${meta}</span>${vs.map((v) => btn(v, variantLabel(v))).join('')}</div>`;
   }).join('');
   const switches = visible.filter((o) => o.kind === 'switch').map((o) => btn(o, o.label.replace(/^switch to /, '')));
-  const pass = visible.filter((o) => o.kind === 'pass').map((o) => btn(o, 'Nessuna azione'));
+  const pass = visible.filter((o) => o.kind === 'pass').map((o) => btn(o, me.commanding ? 'Dentro Dondozo (Commander): nessuna azione' : 'Nessuna azione'));
   const disMega = otherChoice && otherChoice.mega;
   const disTera = otherChoice && otherChoice.tera;
   return `<div class="slot"><h3>${esc(me.name)}

@@ -2,7 +2,7 @@ import type { StatSystem } from '../format.js';
 import { megaForme } from '../data.js';
 import { inferSpreads } from '../infer/spreads.js';
 import type { BoostID, Spread, TeamMember } from '../types.js';
-import { onSwitchIn } from './abilities.js';
+import { checkCommander, onSwitchIn } from './abilities.js';
 import { megaEvolve } from './turn.js';
 import { makeBattlePokemon, makeSide, type BattleState, type FieldState, type Status } from './state.js';
 
@@ -142,6 +142,9 @@ export function buildBoard(myTeam: TeamMember[], oppTeam: TeamMember[], input: B
       for (const { side, p } of leads) onSwitchIn(state, side, p);
     }
   }
+  // A board described mid-game with Tatsugiri next to Dondozo: Commander is already active (and its
+  // boosts, if any, are in the description).
+  for (const side of [0, 1] as const) checkCommander(state, side, false);
   return {
     state,
     opponentSpreads: opp.spreads,

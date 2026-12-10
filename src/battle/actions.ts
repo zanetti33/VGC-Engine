@@ -1,5 +1,5 @@
 import { dex, megaForme, moveData, moveInfo } from '../data.js';
-import { activePokemon, benchOf, type BattleState, type SideID, type SlotID } from './state.js';
+import { activePokemon, benchOf, isCommanding, isTrapped, typesOf, type BattlePokemon, type BattleState, type SideID, type SlotID } from './state.js';
 
 export interface SlotRef {
   side: SideID;
@@ -31,9 +31,24 @@ export interface EnumerateOptions {
   megaUsed?: boolean;
 }
 
+/** Shadow Tag traps opposing Pokémon, except Ghosts, other Shadow Tag users and (Champions) Run Away. */
+function shadowTagged(state: BattleState, side: SideID, me: BattlePokemon): boolean {
+  if (typesOf(me).includes('Ghost') || me.set.ability === 'Shadow Tag' || me.set.ability === 'Run Away') return false;
+  const foe = (1 - side) as SideID;
+  return ([0, 1] as SlotID[]).some((sl) => activePokemon(state, foe, sl)?.set.ability === 'Shadow Tag');
+}
+
 export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts: EnumerateOptions = {}): Action[] {
   const me = activePokemon(state, side, slot);
   if (!me) return [{ kind: 'pass' }];
+  // Commander: a Tatsugiri inside Dondozo cannot act.
+  if (isCommanding(state, me)) return [{ kind: 'pass' }];
+  const trapped = isTrapped(state, me);
+  const noSwitch = trapped || shadowTagged(state, side, me);
+  const targetable = (sd: SideID, sl: SlotID) => {
+    const t = activePokemon(state, sd, sl);
+    return !!t && !isCommanding(state, t);
+  };
   const foe = (1 - side) as SideID;
   const ally = activePokemon(state, side, (1 - slot) as SlotID);
   const out: Action[] = [];
@@ -49,14 +64,14 @@ export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts
     let base: Action[] = [];
     if (info.target === 'single-foe') {
       for (const s of [0, 1] as SlotID[]) {
-        if (activePokemon(state, foe, s)) base.push({ kind: 'move', move: info.name, target: { side: foe, slot: s } });
+        if (targetable(foe, s)) base.push({ kind: 'move', move: info.name, target: { side: foe, slot: s } });
       }
     } else if (info.target === 'single-ally') {
-      if (ally) base.push({ kind: 'move', move: info.name, target: { side, slot: (1 - slot) as SlotID } });
+      if (ally && targetable(side, (1 - slot) as SlotID)) base.push({ kind: 'move', move: info.name, target: { side, slot: (1 - slot) as SlotID } });
     } else {
       base.push({ kind: 'move', move: info.name });
     }
-    if (data.selfSwitch && bench.length > 0) {
+    if (data.selfSwitch && bench.length > 0 && !trapped) {
       base = base.flatMap((a) => bench.map((to) => ({ ...a, switchTo: to }) as Action));
     }
     out.push(...base);
@@ -68,7 +83,7 @@ export function slotActions(state: BattleState, side: SideID, slot: SlotID, opts
       out.push(...base.map((a) => ({ ...a, mega: true }) as Action));
     }
   }
-  if (opts.switches) for (const to of bench) out.push({ kind: 'switch', to });
+  if (opts.switches && !noSwitch) for (const to of bench) out.push({ kind: 'switch', to });
   if (out.length === 0) out.push({ kind: 'pass' });
   return out;
 }
@@ -100,7 +115,7 @@ export function jointActions(state: BattleState, side: SideID, opts: EnumerateOp
 export function describeAction(state: BattleState, side: SideID, slot: SlotID, a: Action): string {
   const me = activePokemon(state, side, slot);
   const who = me ? me.set.nickname ?? me.set.species : `slot ${slot + 1}`;
-  if (a.kind === 'pass') return `${who}: (nothing)`;
+  if (a.kind === 'pass') return me && isCommanding(state, me) ? `${who}: (inside Dondozo, Commander)` : `${who}: (nothing)`;
   if (a.kind === 'switch') {
     const p = state.sides[side].team[a.to];
     return `${who}: switch to ${p.set.nickname ?? p.set.species}`;
