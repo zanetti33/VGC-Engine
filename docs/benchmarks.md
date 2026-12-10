@@ -54,7 +54,8 @@ Pure TypeScript networks (no dependencies), trained on CPU from self-play on Sho
 The results below were measured on a pool of 18 teams, 4 of them (trap-nava, trickroom-yukihiro,
 rain-tricki, balance-okaime) never used for training. The pool now has 66 teams (48 Reg M-D top 8s
 added), 13 of them held out: see [SOURCES.md](../examples/teams/SOURCES.md#training-and-test-split).
-The networks have not been retrained on the larger pool yet.
+The shipped networks are still the ones trained on the small pool; a first retraining on the
+larger pool did not beat them (see "Retraining on the 66-team pool" below).
 
 - **Value network** (`eval=nn`): 126 board features (HP, status, boosts, speed order, best hit
   each way between every pair of active Pokémon, bench threats, field, damage race) → 32 → 1.
@@ -90,3 +91,37 @@ What this says:
 - Self-play is the bottleneck (about 40 games a minute with v1 agents, 20 with the network at
   depth 2, on 4 cores); the networks themselves train in minutes on a CPU. A GPU would not help at this size; more CPU
   cores would (see `scripts/selfplay-loop.ts`).
+
+### Retraining on the 66-team pool (December 2026, reduced run)
+
+A reduced run on 4 cores: 1,600 games between depth-1 and depth-2 v1 agents plus 576 games where
+generation 2 plays v1, all on the 53 training teams (34k positions, 35k policy decisions), then a
+new value network (126 → 32 → 1, trained from scratch) and policy prior. Both networks were
+measured against v1 on the same 312 games (same seeds, team pairs and sides): every pair of the 13
+held-out teams played twice with the teams swapped, and 156 random pairs of training teams
+(`arena.ts --split holdout` / `--split train --shuffle`).
+
+| A | B | Teams | Games | A scores |
+|---|---|---|---|---|
+| depth=2, eval=nn (generation 2, shipped) | depth=2 | 13 held-out teams | 312 | **54.8% ± 5.5** (+34 Elo) |
+| depth=2, eval=nn (retrained on the new pool) | depth=2 | 13 held-out teams | 312 | 50.0% ± 5.5 |
+| depth=2, eval=nn (generation 2, shipped) | depth=2 | 53 training teams | 312 | 52.9% ± 5.5 |
+| depth=2, eval=nn (retrained on the new pool) | depth=2 | 53 training teams | 312 | 47.8% ± 5.5 |
+
+Paired on the same games, the retrained network scores 4.8 ± 6.2 points less than generation 2 on
+the held-out teams and 5.1 ± 6.6 less on the training teams. On held-out positions it predicts the
+winner 73.7% of the time (v1: 71.3%), about as well as generation 2 did on the old pool.
+
+What this says:
+
+- The shipped network does generalise: 54.8% against v1 on 13 teams it has never seen, all but four
+  of them from a newer regulation, and 53.9% ± 3.9 over all 624 games. The earlier 51.3% on 4
+  held-out teams (119 games, ± 9.0) was within the noise.
+- More teams with fewer games does not help: the retrained network saw 2,176 games spread over 53
+  teams (about 40 per team) against 3,200 games over 15 teams, and a network trained from scratch
+  on that is weaker. More teams need proportionally more games: see the full-run settings in the
+  README.
+- The retrained policy prior was not measured in the arena; with the same caveat on data volume it
+  is not shipped either (its top-5 hit rate is 65.8%, chance 36.1%).
+- Self-play with the network at depth 2 ran at ~13 games a minute on 4 cores on this pool, the
+  arena at ~12; v1 self-play (depth 1/2) at ~50.

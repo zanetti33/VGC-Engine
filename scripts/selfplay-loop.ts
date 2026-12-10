@@ -90,7 +90,7 @@ for (let it = done + 1; it <= done + Number(values.iterations); it++) {
   }
   const out = tsx('scripts/arena.ts', [
     '--a', `depth=2,eval=nn:${candidate}`, '--b', `depth=2,eval=nn:${best}`,
-    '--pool', 'examples/teams', '--games', values['gate-games']!, '--workers', String(workers), '--seed', seed,
+    '--pool', 'examples/teams', '--split', 'train', '--shuffle', '--games', values['gate-games']!, '--workers', String(workers), '--seed', seed,
   ]);
   const m = /A scores ([\d.]+)%/.exec(out);
   const score = m ? Number(m[1]) / 100 : 0;

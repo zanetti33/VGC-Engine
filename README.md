@@ -244,7 +244,10 @@ python training/train_torch.py policy --data "data/nn/policy-*.jsonl" --out data
 npx tsx scripts/train-value.ts --data "data/nn/selfplay-*.jsonl" --hidden 32 --l2 0.001 --out data/nn/value.json
 npx tsx scripts/train-policy.ts --data "data/nn/policy-*.jsonl" --out data/nn/policy.json
 # 3. Measure
-npm run arena -- --a "depth=2,eval=nn,prior=nn" --b "depth=2" --pool examples/teams --games 160
+#    --split holdout: only the 13 test teams (every pair twice = 156 games); --split train --shuffle:
+#    a random sample of training-team pairs (without --shuffle a short run only covers the first teams)
+npm run arena -- --a "depth=2,eval=nn,prior=nn" --b "depth=2" --pool examples/teams --split holdout --games 312
+npm run arena -- --a "depth=2,eval=nn,prior=nn" --b "depth=2" --pool examples/teams --split train --shuffle --games 312
 # Or all three in a loop: self-play with the best network, retrain (GPU if PyTorch is there), gate, promote
 npx tsx scripts/selfplay-loop.ts --iterations 5 --games 1600
 ```
@@ -253,6 +256,21 @@ Where the time goes: self-play and the arena are CPU work (Showdown's simulator 
 so they run one process per core. Training these networks takes seconds on a GPU and minutes on
 a CPU. A bigger network (`--hidden 128,64`) trains just as fast on a GPU but slows the search,
 because the bot evaluates it on the CPU at every leaf: measure it in the arena before keeping it.
+
+The loop trains every new network from scratch on its last `--window` iterations, so each
+iteration needs enough games on its own: with 53 training teams, aim for 50k+ positions (about
+3,000 games) in the window. A full run on a 16-20 thread desktop (e.g. an i5 14th gen, ~2 GB of
+memory per worker):
+
+```bash
+# bootstrap with fast v1 games (~2-3x the speed of network games), as iteration 1 of the loop
+npx tsx scripts/gen-data.ts --games 4000 --agents "depth=1;depth=2" --seed 300000 \
+  --out data/nn/loop/selfplay-1.jsonl --policy data/nn/loop/policy-1.jsonl
+# then the loop from iteration 2 (create data/nn/loop/value-1.json first, e.g. a copy of value.json,
+# so the loop counts iteration 1 as done); gate on 312 shuffled training-team games
+npx tsx scripts/selfplay-loop.ts --iterations 4 --games 3000 --gate-games 312 --window 3
+# finally measure the best network on the held-out teams (--split holdout --games 312)
+```
 
 Results are in [docs/benchmarks.md](docs/benchmarks.md#neural-networks-value-network-and-policy-prior).
 

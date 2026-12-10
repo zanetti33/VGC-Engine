@@ -9,6 +9,9 @@
  *
  * With --pool, games cycle through every pair of different teams in the folder (plus the two
  * Champions examples), each pair played twice with the teams swapped between the agents.
+ * --split train | holdout keeps only the training or the held-out teams; --shuffle plays the pairs
+ * in a seeded random order (use it when --games is less than the full round robin).
+ *   npm run arena -- --a "depth=2,eval=nn" --b "depth=2" --pool examples/teams --split holdout --games 312
  *
  * Games come in pairs with the teams swapped, so a stronger team does not decide the result, and
  * agent A alternates between the two sides. Every game is seeded: the same command gives the same
@@ -28,6 +31,8 @@ import { applyStatSystem, type StatSystem } from '../src/format.js';
 import { parseTeamRaw } from '../src/parse/index.js';
 import { playShowdownGame } from '../src/showdown/play.js';
 import { latestRegulation, setActiveRegulation } from '../src/regulation/index.js';
+import { seededRng } from '../src/battle/random.js';
+import { HOLDOUT } from '../src/nn/holdout.js';
 
 const { values } = parseArgs({
   options: {
@@ -45,6 +50,11 @@ const { values } = parseArgs({
     pool: { type: 'string' },
     stats: { type: 'string', default: 'sp' },
     only: { type: 'string' },
+    /** With --pool: all teams, only the training teams, or only the held-out ones (src/nn/holdout.ts). */
+    split: { type: 'string', default: 'all' },
+    /** With --pool: play the team pairs in a seeded random order, so a run shorter than the full
+     *  round robin still samples every team instead of only the first ones. */
+    shuffle: { type: 'boolean', default: false },
   },
 });
 
@@ -64,9 +74,22 @@ function loadPool(): { files: string[]; pairs: [number, number][] } {
       .filter((f) => f.endsWith('.txt'))
       .sort()
       .map((f) => join(values.pool!, f)),
-  ];
+  ].filter((f) => {
+    if (values.split === 'all') return true;
+    const held = HOLDOUT.some((h) => f.includes(h));
+    if (values.split === 'holdout') return held;
+    if (values.split === 'train') return !held;
+    throw new Error(`--split must be all, train or holdout, not ${values.split}`);
+  });
   const pairs: [number, number][] = [];
   for (let i = 0; i < files.length; i++) for (let j = i + 1; j < files.length; j++) pairs.push([i, j]);
+  if (values.shuffle) {
+    const rng = seededRng(Number(values.seed) * 7919 + 17);
+    for (let k = pairs.length - 1; k > 0; k--) {
+      const r = Math.floor(rng() * (k + 1));
+      [pairs[k], pairs[r]] = [pairs[r], pairs[k]];
+    }
+  }
   return { files, pairs };
 }
 
