@@ -197,6 +197,19 @@ export function loseItem(p: BattlePokemon) {
   if (p.set.ability === 'Unburden') p.unburden = true;
 }
 
+/** White Herb: once any stat is lowered, the herb resets every lowered stat and is used up. */
+export function checkWhiteHerb(p: BattlePokemon) {
+  if (p.set.item !== 'White Herb') return;
+  let reset = false;
+  for (const k of Object.keys(p.boosts) as BoostID[]) {
+    if ((p.boosts[k] ?? 0) < 0) {
+      p.boosts[k] = 0;
+      reset = true;
+    }
+  }
+  if (reset) loseItem(p);
+}
+
 /** The name other players see: an Illusion shows the Pokémon it is disguised as. */
 export function displayName(p: BattlePokemon): string {
   return p.illusion?.name ?? p.set.nickname ?? p.transformed?.set.species ?? p.set.species;
