@@ -8,6 +8,7 @@ import { inflict, partnerOf, powderImmune, statusImmune } from './status.js';
 import { applyReplacements, greedyReplacement, needsReplacement } from './replace.js';
 import {
   activePokemon,
+  checkWhiteHerb,
   cloneState,
   computeStats,
   displayName,
@@ -139,6 +140,7 @@ export function applyBoosts(p: BattlePokemon, boosts: Partial<Record<string, num
     if (p.set.ability === 'Defiant') p.boosts.atk = clampBoost((p.boosts.atk ?? 0) + 2);
     if (p.set.ability === 'Competitive') p.boosts.spa = clampBoost((p.boosts.spa ?? 0) + 2);
   }
+  checkWhiteHerb(p);
 }
 
 

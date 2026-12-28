@@ -1,7 +1,7 @@
 import { dex } from '../data.js';
 import type { BoostID } from '../types.js';
 import { inflict, statusImmune } from './status.js';
-import { activePokemon, isCommanding, isGrounded, isUp, loseItem, typesOf, type BattlePokemon, type BattleState, type SideID, type SlotID, type Terrain, type Weather } from './state.js';
+import { activePokemon, checkWhiteHerb, isCommanding, isGrounded, isUp, loseItem, typesOf, type BattlePokemon, type BattleState, type SideID, type SlotID, type Terrain, type Weather } from './state.js';
 
 const INTIMIDATE_IMMUNE = new Set([
   'Clear Body',
@@ -39,13 +39,17 @@ export function intimidate(state: BattleState, side: SideID) {
     if (ab === 'Mirror Armor') {
       // Reflected back to the Intimidate user.
       const src = ([0, 1] as SlotID[]).map((sl) => activePokemon(state, side, sl)).find((q) => q?.set.ability === 'Intimidate');
-      if (src && !INTIMIDATE_IMMUNE.has(src.set.ability ?? '')) lower(src, 'atk', -1);
+      if (src && !INTIMIDATE_IMMUNE.has(src.set.ability ?? '')) {
+        lower(src, 'atk', -1);
+        checkWhiteHerb(src);
+      }
       continue;
     }
     lower(t, 'atk', ab === 'Contrary' ? +1 : ab === 'Simple' ? -2 : -1);
     if (ab === 'Defiant') lower(t, 'atk', +2);
     if (ab === 'Competitive') t.boosts.spa = Math.min(6, (t.boosts.spa ?? 0) + 2);
     if (ab === 'Rattled') t.boosts.spe = Math.min(6, (t.boosts.spe ?? 0) + 1);
+    checkWhiteHerb(t);
   }
 }
 
